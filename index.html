@@ -423,10 +423,13 @@
   #killFeed{top:calc(122px + env(safe-area-inset-top,0px));left:10px;gap:4px;max-width:46vw}
   .feedItem{font-size:11px;padding:4px 10px;background:rgba(20,24,64,.55);border-width:1px;
     box-shadow:0 4px 10px rgba(8,14,54,.25)}
-  #announce{top:calc(58px + env(safe-area-inset-top,0px));padding:6px 16px;
-    font-size:clamp(13.5px,3.6vw,17px);max-width:86vw;white-space:normal;
-    background:rgba(20,24,64,.72);border-width:1.5px;box-shadow:0 8px 20px rgba(8,14,54,.35);
+  /* announcements sit low-centre, never over score/timer/rank panels */
+  #announce{top:auto;bottom:calc(80px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,10px) scale(.92);padding:7px 18px;
+    font-size:clamp(14px,3.6vw,17.5px);max-width:min(88vw,560px);white-space:normal;
+    background:rgba(20,24,64,.8);border-width:1.5px;box-shadow:0 8px 20px rgba(8,14,54,.35);
     transition:opacity .14s,transform .16s cubic-bezier(.2,1.7,.4,1)}
+  #announce.on{transform:translate(-50%,0) scale(1)}
   #announce.gold{box-shadow:0 4px 0 #c47f00,0 10px 22px rgba(255,150,0,.4)}
   #announce.ice{box-shadow:0 4px 0 #2b8fd6,0 10px 22px rgba(60,170,255,.4)}
   #tutorial{bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -443,7 +446,7 @@
     #islandTrack{width:50px}
     #combo{margin-top:6px;font-size:12.5px}
     #killFeed{top:calc(120px + env(safe-area-inset-top,0px));left:10px}
-    #announce{top:calc(56px + env(safe-area-inset-top,0px));font-size:14px;padding:6px 14px}
+    #announce{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:14px;padding:6px 14px}
     #board{width:150px}
     #tutorial{bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:12.5px}
   }
@@ -596,9 +599,10 @@ const TYPES = {
   bus:{r:52,pts:200,xp:42,label:"bus",h:46},
   building:{r:72,pts:320,xp:62,label:"building",h:180},
   tower:{r:104,pts:650,xp:115,label:"tower",h:380},
-  person:{r:11,pts:25,xp:6,label:"person",h:60},
+  person:{r:8,pts:25,xp:6,label:"person",h:38},
   crate:{r:19,pts:1500,xp:70,label:"Sky Crate",h:52},
 };
+const PERSON_SCALE=0.58; /* ~36 tall: under a car roof, half a car long */
 const BUILDING_COLORS = ["#c96f5a","#b85450","#2a9d8f","#f2e3c6","#e8dcc3","#9b7ede","#7c6bb0","#5b8dd9","#8ec9eb","#e9c46a","#f4a7b9","#7fb069"];
 const CAR_COLORS = ["#ef476f","#ffd166","#06d6a0","#118ab2","#f78c6b","#9b5de5","#e8e8e8","#4361ee","#fb8500","#2ec4b6"];
 const RIVALS = [
@@ -638,26 +642,27 @@ const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-m
    ============================================================ */
 const renderer = new THREE.WebGLRenderer({antialias:true, stencil:false, powerPreference:"high-performance"});
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.16;
+if(THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 $("game3d").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fe3f7);
-scene.fog = new THREE.Fog(0xa8e2f7, 3400, 9000);
+scene.background = new THREE.Color(0x8fdcf7);
+scene.fog = new THREE.Fog(0x9fe0f5, 4300, 9800);
 const camera = new THREE.PerspectiveCamera(55, W/H, 45, 9500);
 
-const hemi = new THREE.HemisphereLight(0xcfefff, 0x8a9a6a, 0.95);
+const hemi = new THREE.HemisphereLight(0xcfefff, 0x8a9a6a, 1.02);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1cf, 2.5);
+const sun = new THREE.DirectionalLight(0xfff1cf, 2.65);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-1080; sun.shadow.camera.right=1080;
-sun.shadow.camera.top=1080; sun.shadow.camera.bottom=-1080;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-900; sun.shadow.camera.right=900;
+sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
 sun.shadow.camera.near=100; sun.shadow.camera.far=3200;
-sun.shadow.bias=-0.0006; sun.shadow.normalBias=2.2;
+sun.shadow.bias=-0.0004; sun.shadow.normalBias=1.4;
 scene.add(sun); scene.add(sun.target);
 const fill = new THREE.DirectionalLight(0xbfe3ff, 0.5);
 fill.position.set(-700,500,-900); scene.add(fill);
@@ -819,7 +824,8 @@ function canvasTex(w,h,draw){
   const c=document.createElement("canvas"); c.width=w; c.height=h;
   draw(c.getContext("2d"),w,h);
   const t=new THREE.CanvasTexture(c);
-  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 const facadeCache={};
@@ -829,17 +835,17 @@ function facadeTex(color, glassy){
   const t=canvasTex(256,512,(g,w,h)=>{
     g.fillStyle=color; g.fillRect(0,0,w,h);
     const grad=g.createLinearGradient(0,0,0,h);
-    grad.addColorStop(0,"rgba(255,255,255,.20)"); grad.addColorStop(1,"rgba(0,0,40,.16)");
+    grad.addColorStop(0,"rgba(255,255,255,.12)"); grad.addColorStop(1,"rgba(0,0,40,.10)");
     g.fillStyle=grad; g.fillRect(0,0,w,h);
     const cols=glassy?6:5, rows=glassy?14:11;
     const cw=w/cols, ch=h/rows;
     for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
       const lit=Math.sin(i*12.3+j*7.7+color.length*3)>0.62;
       const x=i*cw+cw*0.2, y=j*ch+ch*0.18, ww=cw*0.6, hh=ch*0.62;
-      g.fillStyle="rgba(20,30,70,.55)"; g.fillRect(x-2,y-2,ww+4,hh+4);
+      g.fillStyle="rgba(20,30,70,.72)"; g.fillRect(x-2,y-2,ww+4,hh+4);
       g.fillStyle=lit?"#ffe08a":(glassy?"#bfe9ff":"#cdeeff");
       g.fillRect(x,y,ww,hh);
-      g.fillStyle="rgba(255,255,255,.65)"; g.fillRect(x,y,ww,hh*0.32);
+      g.fillStyle="rgba(255,255,255,.8)"; g.fillRect(x,y,ww,hh*0.32);
     }
     g.fillStyle="rgba(0,0,0,.18)"; g.fillRect(0,h-10,w,10);
   });
@@ -890,7 +896,7 @@ waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping; waterTex.repeat.set(26,26);
 
 /* ---------- environment: water, island, sky props ---------- */
 const water=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),
-  new THREE.MeshStandardMaterial({map:waterTex,color:0x35d0e8,roughness:0.55,metalness:0}));
+  new THREE.MeshStandardMaterial({map:waterTex,color:0xcfeeff,roughness:0.55,metalness:0}));
 water.rotation.x=-Math.PI/2; water.position.y=-30; scene.add(water);
 const sand=new THREE.Mesh(new THREE.BoxGeometry(WORLD+190,64,WORLD+190),mat("#f2dfae",0.95));
 sand.position.y=-35; sand.receiveShadow=true; scene.add(sand);
@@ -926,11 +932,11 @@ sunSprite.scale.set(620,620,1); sunSprite.position.set(2600,2100,-3400); scene.a
 
 /* ground texture: roads, blocks, parks painted once per city */
 function paintGround(){
-  const S=2048,k=S/WORLD;
+  const S=3072,k=S/WORLD;
   const tex=canvasTex(S,S,(g)=>{
     g.fillStyle="#e9e2d2"; g.fillRect(0,0,S,S);
     for(const b of blocks){
-      g.fillStyle=b.kind==="park"?"#8fd07a":b.kind==="parking"?"#7c8494":
+      g.fillStyle=b.kind==="park"?"#7cc96a":b.kind==="parking"?"#7c8494":
         b.kind==="plaza"?"#ecd9b0":(b.tint>0.5?"#e8e4d6":"#ded9ca");
       const x=b.x*k,y=b.y*k,w=b.w*k,h=b.h*k;
       g.beginPath(); g.roundRect(x,y,w,h,10); g.fill();
@@ -955,7 +961,7 @@ function paintGround(){
         g.beginPath(); g.arc(x+w/2,y+h/2,Math.min(w,h)*0.18,0,TAU); g.stroke();
       }
     }
-    g.fillStyle="#7a7486";
+    g.fillStyle="#6e7582";
     for(const c of ROAD_CENTERS){
       g.fillRect((c-ROAD_W/2)*k,0,ROAD_W*k,S);
       g.fillRect(0,(c-ROAD_W/2)*k,S,ROAD_W*k);
@@ -982,7 +988,7 @@ function paintGround(){
       }
     }
   });
-  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   if(groundMat.map) groundMat.map.dispose();
   groundMat.map=tex; groundMat.needsUpdate=true;
 }
@@ -1131,7 +1137,9 @@ function makeObjectMesh(o){
   mesh.position.set(o.x-HALF,0,o.y-HALF);
   mesh.rotation.y=-(o.angle||0);
   cityGroup.add(mesh);
-  o.mesh=mesh; o.baseRotY=mesh.rotation.y; o.baseScale=1; o.baseScaleY=1;
+  o.mesh=mesh; o.baseRotY=mesh.rotation.y;
+  o.baseScale=o.baseScaleY=(o.type==="person"?PERSON_SCALE:1);
+  mesh.scale.set(o.baseScale,o.baseScaleY,o.baseScale);
   o.wheels=mesh.userData.wheels||null; o.limbs=mesh.userData.limbs||null;
   return mesh;
 }
@@ -1373,7 +1381,7 @@ points.frustumCulled=false; pGeo.setDrawRange(0,0); scene.add(points);
 let particles=[];
 const burstColorCache={};
 function burst(x,y,color,n,power){
-  if(quality==='low') n=Math.ceil(n*0.45);
+  if(quality==='low'||perfStage>=1) n=Math.ceil(n*(quality==='low'?0.45:0.6));
   const c=burstColorCache[color]||(burstColorCache[color]=new THREE.Color(color));
   for(let i=0;i<n;i++){
     const a=Math.random()*TAU, sp=(0.25+Math.random()*0.85)*(power||130);
@@ -1666,7 +1674,8 @@ function placePerson(o,farFromPlayer){
   if(o.mesh){
     o.mesh.position.set(o.x-HALF,0,o.y-HALF);
     o.mesh.rotation.set(0,-o.angle,0);
-    o.mesh.scale.set(1,1,1); o.baseScale=1; o.baseRotY=-o.angle;
+    o.mesh.scale.set(PERSON_SCALE,PERSON_SCALE,PERSON_SCALE);
+    o.baseScale=PERSON_SCALE; o.baseScaleY=PERSON_SCALE; o.baseRotY=-o.angle;
     o.mesh.visible=true;
   }
 }
@@ -1814,7 +1823,7 @@ function updatePerson(o,dt,now){
   const prk=1-Math.exp(-dt*14);
   o.rx+=(o.x-o.rx)*prk; o.ry+=(o.y-o.ry)*prk;
   if(o.mesh){
-    o.mesh.position.set(o.rx-HALF,Math.abs(Math.sin(o.walkPhase))*2.1,o.ry-HALF);
+    o.mesh.position.set(o.rx-HALF,Math.abs(Math.sin(o.walkPhase))*1.25,o.ry-HALF);
     o.mesh.rotation.y=-o.angle;
     o.baseRotY=-o.angle;
   }
@@ -2400,7 +2409,7 @@ function syncScene(now){
   touched=[];
   const canLean=player&&player.alive&&state==="playing";
   if(player&&(state==="playing"||state==="menu"||state==="countdown")){
-    const sway=quality==="high";
+    const sway=quality==="high"&&perfStage<1;
     queryGrid(player.x,player.y,1020,o=>{
       if(o.gone||o.falling||(!o.inst&&!o.mesh)) return;
       let rx=0,rz=0,active=false;
@@ -2708,66 +2717,66 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 /* ---------- resize + main loop ---------- */
-let perfPR=1.7, perfTarget=2, perfMin=1, perfEMA=16.7,
-    perfLastEval=0, perfGood=0, shadowAutoOff=false;
+let perfPR=2, perfTarget=2, perfMin=1.5, perfEMA=16.7,
+    perfLastEval=0, perfGood=0, perfStage=0;
 const perfStart=performance.now();
+/* Crispness first: resolution is the LAST thing given up, and it never
+   drops below 1.5 (at 1.0 a phone looks blurry even when it runs fast).
+   Degrade order: shadow resolution + particles -> shadows off ->
+   small pixel-ratio steps down to the floor. Recovery reverses it,
+   restoring pixel ratio before shadows. */
 function qualityDefaults(){
   const dpr=window.devicePixelRatio||1;
-  const phone=Math.min(W,H)<560;
   if(quality==="high"){
     perfTarget=Math.min(dpr,2);
-    perfMin=Math.min(1.05,perfTarget);
-    perfPR=Math.min(perfTarget,phone?1.7:2);
+    perfMin=Math.min(perfTarget,Math.max(1.5,perfTarget-0.25));
   } else {
-    perfTarget=Math.min(dpr,1.3);
-    perfMin=Math.min(0.85,perfTarget);
-    perfPR=perfTarget;
+    perfTarget=Math.min(dpr,1.75);
+    perfMin=Math.min(perfTarget,1.5);
   }
-  shadowAutoOff=false; perfEMA=16.7; perfGood=0;
+  perfPR=perfTarget;
+  perfStage=0; perfEMA=16.7; perfGood=0;
   perfLastEval=performance.now();
 }
 function applyQuality(){
   renderer.setPixelRatio(perfPR);
   renderer.setSize(W,H);
-  sun.castShadow=quality==="high"&&!shadowAutoOff;
-  const sm=quality==="high"?(Math.min(W,H)>720?1536:1024):512;
+  sun.castShadow=perfStage<2;
+  const sm=(quality==="low"||perfStage>=1)?1024:(Math.min(W,H)>720?2048:1536);
   if(sun.shadow.mapSize.x!==sm){
     sun.shadow.mapSize.set(sm,sm);
     if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; }
   }
   renderer.shadowMap.needsUpdate=true;
 }
-/* Adaptive resolution: hold ~60fps by stepping pixel ratio down fast
-   when frames slip and back up slowly when there is headroom. Shadows
-   are the last resort on very weak GPUs. */
 function perfTick(now,frameMs){
   if(frameMs>0&&frameMs<120) perfEMA=perfEMA*0.94+frameMs*0.06;
-  if(now-perfLastEval<900||now-perfStart<1000) return;
+  if(now-perfLastEval<1000||now-perfStart<1800) return;
   perfLastEval=now;
   const fps=1000/Math.max(1,perfEMA);
-  if(fps<50&&perfPR>perfMin+0.001){
-    perfPR=Math.max(perfMin,perfPR-(fps<37?0.3:0.18));
+  const inGame=state==="playing"||state==="countdown";
+  if(fps<50&&perfStage<1){ perfStage=1; applyQuality(); perfGood=0; }
+  else if(fps<45&&perfStage<2){ perfStage=2; applyQuality(); perfGood=0; }
+  else if(inGame&&fps<41&&perfPR>perfMin+0.001){
+    perfStage=3;
+    perfPR=Math.max(perfMin,perfPR-0.13);
     renderer.setPixelRatio(perfPR); renderer.setSize(W,H);
     perfGood=0;
-  } else if(fps<35&&quality==="high"&&!shadowAutoOff){
-    shadowAutoOff=true; sun.castShadow=false;
-  } else if(fps>58.5){
-    if(shadowAutoOff&&quality==="high"){
-      shadowAutoOff=false; sun.castShadow=true;
-      renderer.shadowMap.needsUpdate=true;
-    } else if(perfPR<perfTarget-0.001){
-      if(++perfGood>=2){
-        perfPR=Math.min(perfTarget,perfPR+0.12);
-        renderer.setPixelRatio(perfPR); renderer.setSize(W,H);
-        perfGood=0;
-      }
+  } else if(fps>57.5&&(perfPR<perfTarget-0.001||perfStage>0)){
+    if(++perfGood>=2){
+      perfGood=0;
+      if(perfPR<perfTarget-0.001){
+        perfPR=Math.min(perfTarget,perfPR+0.13);
+        if(perfPR>=perfTarget-0.001&&perfStage===3) perfStage=2;
+      } else perfStage=Math.max(0,perfStage-1);
+      applyQuality();
     }
   } else perfGood=0;
   window.__hscPerf={fps:Math.round(fps*10)/10,
     pixelRatio:Math.round(perfPR*100)/100,
     drawCalls:renderer.info.render.calls,
     triangles:renderer.info.render.triangles,
-    quality:quality,shadows:sun.castShadow};
+    quality:quality,stage:perfStage,shadows:sun.castShadow};
 }
 function resize(){
   W=window.innerWidth; H=window.innerHeight;
@@ -2802,7 +2811,7 @@ function frame(now){
     syncScene(now);
     frameNo++;
     if(state==="playing"||state==="countdown"){
-      const shadowEvery=perfPR<perfTarget-0.01?3:2;
+      const shadowEvery=perfStage>=1?3:2;
       if(frameNo%shadowEvery===0) renderer.shadowMap.needsUpdate=true;
     } else if(frameNo%30===0) renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
