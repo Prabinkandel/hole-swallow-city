@@ -669,6 +669,61 @@
     #loaderFill{width:88%}
     #loader{transition:none}
   }
+
+  /* === clusters + combo below score + pause polish + quiet notices === */
+  /* combo lives BELOW the score panel and only exists while a chain
+     is active — no 1.0x placeholder, score panel never changes size */
+  #combo{position:absolute;left:10px;top:calc(124px + env(safe-area-inset-top,0px));
+    width:154px;height:25px;margin:0;display:none;opacity:0;filter:none;
+    border-radius:999px;font-size:12px;text-align:center;pointer-events:none;
+    box-shadow:0 3px 0 #c47f00,0 8px 16px rgba(255,150,0,.35)}
+  #combo.on{display:block;opacity:1}
+  /* bottom hint messages are gone for good */
+  #tutorial{display:none!important}
+  /* notifications: small and quiet */
+  #announce{bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:5px 13px;font-size:clamp(11.5px,3vw,13px);max-width:min(84vw,440px);
+    background:rgba(255,255,255,.8);box-shadow:0 4px 12px rgba(8,14,54,.16)}
+  #announce.gold{background:rgba(255,243,196,.85);box-shadow:0 4px 12px rgba(160,100,0,.18)}
+  #announce.ice{background:rgba(224,247,255,.85);box-shadow:0 4px 12px rgba(30,120,190,.16)}
+  .feedItem{font-size:10.5px;padding:3px 9px;background:rgba(255,255,255,.72);
+    box-shadow:0 3px 8px rgba(8,14,54,.14)}
+  #killFeed{max-width:44vw}
+  /* pause menu: tidy buttons, clear close */
+  #pauseOverlay .card{border-radius:28px}
+  #pauseOverlay .btnRow{gap:10px}
+  #pauseOverlay .btnRow .bigBtn{border-radius:18px;letter-spacing:.04em}
+  #pauseOverlay .subBtn{min-width:128px;border-radius:15px;
+    background:#eef2ff;color:#26305c;border:2px solid #c7d2fe;
+    box-shadow:0 5px 0 #b6c2f2}
+  #pauseOverlay .subBtn:hover{background:#dbe4ff;transform:translateY(-2px)}
+  #pauseOverlay .subBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #b6c2f2}
+  #pauseOverlay .subBtn.yellowBtn{background:linear-gradient(180deg,#ffe259,#ffb703);
+    color:#4a2c00;border-color:#fff3c4;box-shadow:0 5px 0 #c47f00}
+  #pauseOverlay .subBtn.yellowBtn:hover{filter:brightness(1.05)}
+  #pauseOverlay .subBtn.yellowBtn:active{box-shadow:0 2px 0 #c47f00}
+  #pauseOverlay .settingsRow{gap:10px}
+  #pauseOverlay .setBtn{min-width:148px;border-radius:999px;
+    transition:transform .08s,box-shadow .08s,background .15s}
+  #pauseOverlay .setBtn:hover{background:#dbe4ff;transform:translateY(-2px)}
+  #pauseOverlay .setBtn:active{transform:translateY(3px)}
+  #pauseCloseBtn{top:-16px;right:-16px;width:48px;height:48px;font-size:19px;
+    color:#fff;background:linear-gradient(180deg,#8b5cf6,#6d28d9);
+    border:3px solid #ffffff;
+    box-shadow:0 5px 0 #4c1d95,0 14px 28px rgba(30,10,90,.45);
+    transition:transform .12s,box-shadow .12s,filter .15s}
+  #pauseCloseBtn:hover{background:linear-gradient(180deg,#9d71f7,#7c3aed);
+    transform:scale(1.08);filter:brightness(1.06)}
+  #pauseCloseBtn:active{transform:translateY(3px) scale(.97);
+    box-shadow:0 2px 0 #4c1d95,0 8px 18px rgba(30,10,90,.4)}
+  @media (max-width:640px){
+    #combo{width:146px;top:calc(122px + env(safe-area-inset-top,0px))}
+    #announce{bottom:calc(54px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      font-size:11.5px;padding:4px 11px}
+    #pauseOverlay .subBtn{min-width:118px}
+    #pauseOverlay .setBtn{min-width:132px}
+    #pauseCloseBtn{top:-14px;right:-10px;width:46px;height:46px}
+  }
 </style>
 </head>
 <body>
@@ -687,8 +742,8 @@
         <div id="xpText">0 / 25 XP</div>
       </div>
       <div id="nextUnlock">Next: <b>Lv 2 · Trees 🌳</b></div>
-      <div id="combo">COMBO ×1.0<div id="comboBar"></div></div>
     </div>
+    <div id="combo"><span></span><div id="comboBar"></div></div>
     <div id="killFeed" aria-live="polite"></div>
     <div id="timerWrap">
       <div id="timerPill" class="panel"><span id="timerText">2:00</span>
@@ -1944,11 +1999,13 @@ function genCity(){
   clearGroup(cityGroup);
   objects=[]; blocks=[]; falling=[]; moverRespawns=[]; particles=[]; crate=null; crateWarn=null; crateParts=null;
   for(const f of floaters){ f.el.style.display="none"; floaterPool.push(f.el); } floaters=[];
-  /* Mixed-use city: no block is houses-only, trees-only or parking-only.
-     Every block mixes 1–2 buildings (never a 4-house cluster) with a
-     green corner of trees, a small parking strip and street props, in
-     proportions that vary block to block. Everything is placed through
-     tryAdd, so footprints never overlap — no trees inside houses. */
+  /* Exactly three clear building clusters, like the original city:
+     a group of 5 north-west of spawn and groups of 4 north-east and
+     south-west — big and small together, guaranteed to fit. Every
+     other block holds a single building (or tower/plaza) mixed with
+     a green corner of trees, a parking strip and street props.
+     Everything is placed through tryAdd, so footprints never
+     overlap — no trees in houses. */
   let placed=[];
   function tryAdd(type,x,y,extra){
     const rect=footprintRect(type,x,y,extra);
@@ -1969,18 +2026,19 @@ function genCity(){
   const PROP_MIX=["lamp","hydrant","cone","bin","bench","lamp","hydrant","cone"];
   const segs=blockSegments();
   const patternGrid=[];
+  const CLUSTER_BLOCKS={"2,2":5,"4,2":4,"2,4":4};
   for(let bi=0;bi<segs.length;bi++){
     patternGrid.push([]);
     for(let bj=0;bj<segs.length;bj++){
       const [x0,x1]=segs[bi],[y0,y1]=segs[bj];
       const bw=x1-x0,bh=y1-y0,cx=(x0+x1)/2,cy=(y0+y1)/2;
       const rollPattern=()=>{ const r=rnd();
-        return r<0.58?"duo":r<0.73?"soloGreen":r<0.85?"soloPark":
-               r<0.94?"tower":"plaza"; };
-      let pattern=rollPattern();
+        return r<0.38?"soloGreen":r<0.64?"soloPark":
+               r<0.84?"tower":"plaza"; };
+      let pattern=CLUSTER_BLOCKS[bi+","+bj]?"cluster":rollPattern();
       /* neighbours should not all read the same (weighted re-roll,
          so rare patterns stay rare) */
-      for(let t=0;t<2&&(patternGrid[bi][bj-1]===pattern||
+      for(let t=0;t<2&&pattern!=="cluster"&&(patternGrid[bi][bj-1]===pattern||
           (patternGrid[bi-1]&&patternGrid[bi-1][bj]===pattern));t++)
         pattern=rollPattern();
       patternGrid[bi].push(pattern);
@@ -1992,16 +2050,20 @@ function genCity(){
                             x1:x0+bw*(qx+1)/2,y1:y0+bh*(qy+1)/2});
       const quadCentre=(qx,qy)=>[x0+bw*(qx+0.5)/2,y0+bh*(qy+0.5)/2];
 
-      /* --- buildings: 2 on a diagonal, or 1 bigger one / a tower --- */
+      /* --- buildings: a 3–4 cluster (big + small), or 1 / a tower --- */
       function placeBuilding(centreX,centreY,opts){
+        const jit=opts.jitter!=null?opts.jitter:26;
         for(let i=0;i<28;i++){
-          const shrink=i>18?0.85:1;
-          const w=(opts.tower?rr(118,142):opts.big?rr(122,148):rr(100,132))*shrink;
-          const d=(opts.tower?rr(110,132):opts.big?rr(112,138):rr(92,124))*shrink;
-          const x=clamp(centreX+rr(-26,26),x0+w/2+8,x1-w/2-8);
-          const y=clamp(centreY+rr(-26,26),y0+d/2+8,y1-d/2-20);
+          const shrink=opts.spec?(i>20?0.82:i>10?0.92:1):(i>18?0.85:1);
+          const w=(opts.spec?rr(opts.spec.w[0],opts.spec.w[1])
+                   :opts.tower?rr(118,142):opts.big?rr(122,148):rr(100,132))*shrink;
+          const d=(opts.spec?rr(opts.spec.d[0],opts.spec.d[1])
+                   :opts.tower?rr(110,132):opts.big?rr(112,138):rr(92,124))*shrink;
+          const x=clamp(centreX+rr(-jit,jit),x0+w/2+8,x1-w/2-8);
+          const y=clamp(centreY+rr(-jit,jit),y0+d/2+8,y1-d/2-20);
           const o=tryAdd(opts.tower?"tower":"building",x,y,{
-            w,d,h:opts.tower?rr(290,410):rr(90,225),
+            w,d,h:opts.spec?rr(opts.spec.h[0],opts.spec.h[1])
+                 :opts.tower?rr(290,410):rr(90,225),
             r:Math.max(w,d)*(opts.tower?0.56:0.52),
             color:opts.tower?pick(["#7fb6e8","#93c5fd","#a5b4fc","#8ec9eb"])
                             :pick(BUILDING_COLORS),
@@ -2010,11 +2072,34 @@ function genCity(){
         }
         return null;
       }
-      if(pattern==="duo"){
-        const flip=chance(0.5);
-        const [ax,ay]=quadCentre(flip?0:1,0),[bx,by]=quadCentre(flip?1:0,1);
-        placeBuilding(ax,ay,{});
-        placeBuilding(bx,by,{});
+      if(pattern==="cluster"){
+        if((CLUSTER_BLOCKS[bi+","+bj]||4)===5){
+          /* five together: three tall, narrower houses along the top,
+             two wider, lower ones below — big and small in one group */
+          const five=[
+            [-86,-78,{w:[62,68],d:[74,82],h:[200,270]}],
+            [0,-84,  {w:[54,60],d:[68,76],h:[105,155]}],
+            [86,-78, {w:[62,68],d:[74,82],h:[150,215]}],
+            [-64,74, {w:[84,92],d:[80,88],h:[85,130]}],
+            [64,74,  {w:[84,92],d:[80,88],h:[120,175]}]];
+          for(const [dx,dy,spec] of five)
+            placeBuilding(cx+dx,cy+dy,{spec,jitter:4});
+        } else {
+          /* four together: one big, one medium, two small, pushed
+             toward the corners so all four always fit the block */
+          const specs=[
+            {w:[102,114],d:[92,104],h:[175,265]},
+            {w:[90,100], d:[82,92], h:[115,185]},
+            {w:[76,86],  d:[68,80], h:[70,125]},
+            {w:[78,88],  d:[70,82], h:[80,140]}];
+          const quads=[[0,0],[1,0],[0,1],[1,1]];
+          for(let i=quads.length-1;i>0;i--){ const j=ri(0,i); [quads[i],quads[j]]=[quads[j],quads[i]]; }
+          for(let k=0;k<4;k++){
+            const [qx,qy]=quads[k],[px,py]=quadCentre(qx,qy);
+            placeBuilding(px+(qx?11:-11),py+(qy?11:-11),
+                          {spec:specs[k],jitter:5});
+          }
+        }
       } else {
         const [qx,qy]=[ri(0,1),ri(0,1)],[px,py]=quadCentre(qx,qy);
         placeBuilding(px,py,{tower:pattern==="tower",big:pattern!=="plaza"});
@@ -2023,7 +2108,7 @@ function genCity(){
       /* --- parking: a short strip along one edge, not a whole lot --- */
       const carCount=pattern==="soloPark"?ri(2,3)
         :pattern==="plaza"?1
-        :chance(pattern==="duo"?0.65:0.85)?1:0;
+        :chance(pattern==="cluster"?0.5:0.85)?1:0;
       if(carCount>0){
         const wantBus=(pattern==="soloPark"&&chance(0.2))||(pattern==="plaza"&&chance(0.25));
         const types=wantBus?(carCount>1?["bus","car"]:["bus"])
@@ -2059,11 +2144,15 @@ function genCity(){
         overlap+=rnd()*900; /* break ties differently every block */
         if(overlap<bestOverlap){ bestOverlap=overlap; bestQuad=q; }
       }
-      block.green={x:bestQuad.x0+6,y:bestQuad.y0+6,
-                   w:bestQuad.x1-bestQuad.x0-12,h:bestQuad.y1-bestQuad.y0-12};
+      /* cluster blocks are built-up: no green patch under the houses,
+         though a tree can still claim a leftover corner */
+      if(pattern!=="cluster")
+        block.green={x:bestQuad.x0+6,y:bestQuad.y0+6,
+                     w:bestQuad.x1-bestQuad.x0-12,h:bestQuad.y1-bestQuad.y0-12};
 
       /* --- trees: mostly in the green corner, a few elsewhere --- */
-      const treeCount=pattern==="soloGreen"?3+(chance(0.6)?1:0)
+      const treeCount=pattern==="cluster"?(chance(0.45)?2:1)
+        :pattern==="soloGreen"?3+(chance(0.6)?1:0)
         :pattern==="soloPark"?2
         :2+(chance(0.55)?1:0);
       const inGreen=Math.ceil(treeCount*0.65);
@@ -2072,7 +2161,7 @@ function genCity(){
       scatter("bench",bestQuad,12,()=>({angle:pick([0,Math.PI/2])}));
 
       /* --- street props sprinkled through the same block --- */
-      const propCount=pattern==="plaza"?6:pattern==="duo"||pattern==="soloPark"?4:5;
+      const propCount=pattern==="plaza"?6:pattern==="cluster"?3:pattern==="soloPark"?4:5;
       for(let k=0;k<propCount;k++){
         const type=pick(PROP_MIX);
         scatter(type,zone,14,type==="bench"?()=>({angle:pick([0,Math.PI/2])}):undefined);
@@ -2776,16 +2865,8 @@ function playerInput(){
 
 /* ---------- tutorial hints ---------- */
 function updateTutorial(){
-  const el=$("tutorial");
-  if(tutorialDone||state!=="playing"){ el.classList.remove("on"); return; }
-  let msg="";
-  if(elapsed<3.5) msg="👆 <b>Drag to move</b>";
-  else if(stats.items<8) msg="Chain bites quickly to build your <b>combo multiplier</b>";
-  else if(player.level<3) msg="Fill the XP bar — <b>Lv 3 unlocks cars</b> 🚗";
-  else if(elapsed<14) msg="Red <b>!</b> = bigger rival, run! Green <b>▼</b> = you can swallow them";
-  else { tutorialDone=true; el.classList.remove("on"); return; }
-  if(el.innerHTML!==msg) el.innerHTML=msg;
-  el.classList.add("on");
+  /* no bottom hint messages during play */
+  $("tutorial").classList.remove("on");
 }
 
 /* ---------- camera ---------- */
@@ -3111,7 +3192,6 @@ function updateHUD(){
     UI.comboBar.style.transform="scaleX("+clamp(comboTimer/1.1,0,1)+")";
   } else {
     UI.combo.classList.remove("on");
-    setText(UI.combo.firstChild,"COMBO \u00d71.0");
     UI.comboBar.style.transform="scaleX(0)";
   }
 }
@@ -3141,7 +3221,6 @@ function startGame(){
   state="countdown"; countdownT=3.35;
   const el=$("countdown"); el.textContent="3"; el.classList.remove("hidden");
   for(const h of holes) refreshLabel(h,true);
-  announce("🕳️ Eat small. Grow big. Win the island!");
 }
 function pauseGame(){
   if(state!=="playing"&&state!=="countdown") return;
