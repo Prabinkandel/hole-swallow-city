@@ -450,6 +450,43 @@
     #board{width:150px}
     #tutorial{bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:12.5px}
   }
+
+  /* === final polish: clean title, light notices === */
+  .title{font-family:"Luckiest Guy","Baloo 2",sans-serif;font-weight:800;
+    font-synthesis:none; /* chunky fallback, no faux-bold distortion */
+    line-height:.98;letter-spacing:.015em;animation:none;
+    filter:drop-shadow(0 10px 18px rgba(16,10,70,.35))}
+  .title .l1{font-size:clamp(42px,8.5vw,78px);color:#ffffff;letter-spacing:.04em;
+    text-shadow:0 5px 0 #2b1a7a,0 9px 18px rgba(16,10,70,.35)}
+  .title .l2{font-size:clamp(54px,11vw,100px);letter-spacing:.015em;
+    background:none;-webkit-background-clip:initial;background-clip:initial;
+    color:#ffd93b;filter:none;
+    text-shadow:0 6px 0 #2b1a7a,0 11px 20px rgba(16,10,70,.35)}
+  .tagline{background:rgba(20,24,64,.55);border-width:1px;
+    box-shadow:0 6px 16px rgba(8,14,54,.3)}
+  /* level / achievement notice: small, pale, see-through, brief */
+  #announce{bottom:calc(72px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:6px 16px;font-size:clamp(13px,3.4vw,15.5px);font-weight:800;
+    color:#26305c;background:rgba(255,255,255,.84);
+    border:1px solid rgba(255,255,255,.95);border-radius:999px;
+    box-shadow:0 6px 18px rgba(8,14,54,.22);
+    transition:opacity .12s,transform .14s ease}
+  #announce.gold{color:#7a4d00;background:rgba(255,243,196,.88);
+    border-color:rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(160,100,0,.22)}
+  #announce.ice{color:#075985;background:rgba(224,247,255,.88);
+    border-color:rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(30,120,190,.2)}
+  .feedItem{color:#26305c;background:rgba(255,255,255,.78);
+    border:1px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(8,14,54,.18)}
+  .feedItem b{color:#b45309}
+  @media (max-width:640px){
+    .title .l1{font-size:44px}
+    .title .l2{font-size:56px}
+    #announce{bottom:calc(68px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      font-size:13px;padding:5px 13px}
+  }
+  @media (max-height:720px){
+    .title .l1{font-size:40px}.title .l2{font-size:52px}
+  }
 </style>
 </head>
 <body>
@@ -549,7 +586,7 @@
 (function(){
   var l=document.createElement("link");
   l.rel="stylesheet";
-  l.href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800;900&display=swap";
+  l.href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Luckiest+Guy&family=Nunito:wght@700;800;900&display=swap";
   document.head.appendChild(l);
 })();
 window.addEventListener("error",function(e){
@@ -1911,7 +1948,7 @@ function announce(text,gold){
   const el=$("announce");
   el.textContent=text;
   el.className="on"+(gold===true?" gold":gold==="ice"?" ice":"");
-  announceTimer=1.15;
+  announceTimer=0.95;
 }
 function killFeed(html){
   const box=$("killFeed"); if(!box) return;
@@ -1971,6 +2008,54 @@ function awardSwallow(hole,obj){
 
 /* ---------- swallowing (3D tilt / spin / sink) ---------- */
 function edible(hole,obj){ return obj.r<=hole.r*1.06; }
+/* Slide, never stick: push out along the real wall normal (buildings are
+   rectangles, so corners round off naturally), kill only the velocity
+   heading into the wall and keep the sideways part, and when the player
+   pushes head-on, glide toward the nearest corner instead of jamming.
+   The slide direction is remembered briefly so a seam between two
+   side-by-side buildings can't flip it back and forth. */
+function slideAlongWall(hole,o,nx,ny){
+  const vn=hole.vx*nx+hole.vy*ny;
+  if(vn<0){ hole.vx-=vn*nx; hole.vy-=vn*ny; }
+  const ix=hole.inX||0, iy=hole.inY||0;
+  if(-(ix*nx+iy*ny)<0.55) return; /* not pushing into this wall */
+  const tx=-ny, ty=nx, it=ix*tx+iy*ty;
+  let sign;
+  if(Math.abs(it)>0.12) sign=it>0?1:-1;
+  else if(hole.slideCd>0&&Math.abs((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0.5)
+    sign=((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0?1:-1;
+  else sign=((hole.x-o.x)*tx+(hole.y-o.y)*ty)>=0?1:-1;
+  hole.slideX=tx*sign; hole.slideY=ty*sign; hole.slideCd=0.9;
+  const vt=hole.vx*tx+hole.vy*ty;
+  if(vt*sign<165){ hole.vx+=(sign*165-vt)*tx; hole.vy+=(sign*165-vt)*ty; }
+}
+function resolveCollision(hole,o){
+  const cr=hole.r*0.55; /* rim may tuck under a wall; centre stays out */
+  if((o.type==="building"||o.type==="tower")&&o.w>0){
+    const hw=o.w/2, hd=o.d/2, dx=hole.x-o.x, dy=hole.y-o.y;
+    const px=dx-clamp(dx,-hw,hw), py=dy-clamp(dy,-hd,hd);
+    const d2=px*px+py*py;
+    let nx,ny,pen;
+    if(d2>0.001){
+      const d=Math.sqrt(d2);
+      if(d>=cr) return;
+      nx=px/d; ny=py/d; pen=cr-d;
+    } else { /* centre inside the footprint: leave by the nearest wall */
+      const ex=hw-Math.abs(dx), ey=hd-Math.abs(dy);
+      if(ex<ey){ nx=dx>=0?1:-1; ny=0; pen=ex+cr; }
+      else { nx=0; ny=dy>=0?1:-1; pen=ey+cr; }
+    }
+    hole.x+=nx*pen; hole.y+=ny*pen;
+    slideAlongWall(hole,o,nx,ny);
+  } else {
+    const dx=hole.x-o.x, dy=hole.y-o.y, minD=o.r*0.72+cr;
+    const d=Math.sqrt(dx*dx+dy*dy);
+    if(d<0.01||d>=minD) return;
+    const nx=dx/d, ny=dy/d;
+    hole.x+=nx*(minD-d); hole.y+=ny*(minD-d);
+    slideAlongWall(hole,o,nx,ny);
+  }
+}
 function swallowCheck(hole,o){
   if(o.gone||o.falling) return;
   if(o.type==="crate"&&o.dropT<1) return;
@@ -1989,19 +2074,18 @@ function swallowCheck(hole,o){
         tilt:(Math.random()-0.5)*(big?0.55:1.0),tiltAxis:Math.random()*TAU});
     }
   } else {
-    const minD=o.r*0.8+hole.r*0.52;
-    const d=Math.sqrt(d2);
-    if(d>0.01&&d<minD){
-      const push=minD-d;
-      hole.x-=dx/d*push; hole.y-=dy/d*push;
-    }
+    resolveCollision(hole,o);
   }
 }
 function trySwallow(hole){
   if(!hole.alive||hole.fallT>=0) return;
-  queryGrid(hole.x,hole.y,hole.r+140,o=>swallowCheck(hole,o));
-  for(const o of allMovers) swallowCheck(hole,o);
-  if(crate&&!crate.gone) swallowCheck(hole,crate);
+  /* two passes so a corner between two buildings settles in one frame
+     instead of ping-ponging between them */
+  for(let pass=0;pass<2;pass++){
+    queryGrid(hole.x,hole.y,hole.r+170,o=>swallowCheck(hole,o));
+    for(const o of allMovers) swallowCheck(hole,o);
+    if(crate&&!crate.gone) swallowCheck(hole,crate);
+  }
 }
 function updateFalling(dt){
   for(let i=falling.length-1;i>=0;i--){
@@ -2137,6 +2221,9 @@ function moveHole(h,dirX,dirY,dt){
   const mag=Math.min(1,len);
   const tx=len>0.01?dirX/len*speed*mag:0;
   const ty=len>0.01?dirY/len*speed*mag:0;
+  h.inX=len>0.01?dirX/len*mag:0; /* steering intent, for wall sliding */
+  h.inY=len>0.01?dirY/len*mag:0;
+  if(h.slideCd>0) h.slideCd-=dt;
   /* exponential damping: identical feel at 30/60/120Hz, fast attack,
      slightly softer stop so direction changes feel instant, not floaty */
   const rate=len>0.01?(h.isPlayer?16:9.5):(h.isPlayer?12:8);
@@ -2750,12 +2837,15 @@ function applyQuality(){
   renderer.shadowMap.needsUpdate=true;
 }
 function perfTick(now,frameMs){
-  if(frameMs>0&&frameMs<120) perfEMA=perfEMA*0.94+frameMs*0.06;
-  if(now-perfLastEval<1000||now-perfStart<1800) return;
+  /* count very slow frames too (clamped) — ignoring them left the
+     governor blind exactly when the device needed it most */
+  if(frameMs>0) perfEMA=perfEMA*0.9+Math.min(frameMs,250)*0.1;
+  if(now-perfLastEval<1000||now-perfStart<900) return;
   perfLastEval=now;
   const fps=1000/Math.max(1,perfEMA);
   const inGame=state==="playing"||state==="countdown";
-  if(fps<50&&perfStage<1){ perfStage=1; applyQuality(); perfGood=0; }
+  if(fps<25&&perfStage<2){ perfStage=2; perfPR=perfMin; applyQuality(); perfGood=0; }
+  else if(fps<50&&perfStage<1){ perfStage=1; applyQuality(); perfGood=0; }
   else if(fps<45&&perfStage<2){ perfStage=2; applyQuality(); perfGood=0; }
   else if(inGame&&fps<41&&perfPR>perfMin+0.001){
     perfStage=3;
