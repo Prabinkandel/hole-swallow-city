@@ -596,6 +596,27 @@
     #overOverlay .btnRow .bigBtn{min-height:52px;font-size:24px}
     #overOverlay .btnRow .subBtn{min-height:46px;padding:8px 20px}
   }
+  /* === pause: resume first, short clear rules, fits one screen === */
+  #pauseOverlay{padding:14px}
+  #pauseOverlay .cardWrap{width:min(460px,calc(100vw - 44px))}
+  #pauseOverlay .card{max-height:calc(100dvh - 28px);overflow:hidden;padding:18px 22px 18px}
+  #pauseOverlay .card h2{font-size:34px}
+  .pauseHint{margin:4px 0 0!important;font-size:13px;font-weight:800;color:#6b76a3!important}
+  #pauseOverlay .btnRow .bigBtn{min-width:min(260px,72vw);min-height:56px;font-size:27px;margin-top:14px;padding:10px 34px}
+  #pauseOverlay .btnRow .subBtn{margin-top:12px;min-height:46px;padding:8px 22px;font-size:15.5px}
+  #pauseOverlay .settingsRow{margin-top:12px;gap:8px}
+  #pauseOverlay .setBtn{min-height:42px;padding:7px 16px;font-size:14px}
+  .rulesList{list-style:none;margin:14px 0 0;padding:11px 14px;text-align:left;
+    background:#eef2ff;border:1.5px solid #d5ddff;border-radius:16px}
+  .rulesList li{font-size:13.5px;font-weight:800;color:#3c4670;line-height:1.35;padding:3px 0 3px 18px;position:relative}
+  .rulesList li::before{content:"";position:absolute;left:2px;top:10px;width:7px;height:7px;border-radius:50%;background:#6d28d9}
+  .rulesList b{color:#26305c}
+  @media (max-width:640px){
+    #pauseOverlay .card{padding:15px 17px 15px}
+    #pauseOverlay .card h2{font-size:30px}
+    .rulesList li{font-size:12.5px;padding-top:2px;padding-bottom:2px}
+    .rulesList{margin-top:11px;padding:9px 12px}
+  }
   @media (max-height:640px){
     #overOverlay .card h2{font-size:24px}
     #overOverlay #finalRank{font-size:40px}
@@ -642,7 +663,7 @@
   </div>
 
   <div id="respawnVeil" aria-hidden="true"><div id="respawnCard">
-    <div id="respawnTitle">SWALLOWED!</div><div id="respawnSub">Back in 1…</div>
+    <div id="respawnTitle">SWALLOWED!</div><div id="respawnSub">Respawning…</div>
   </div></div>
   <div id="announce" role="status"></div>
   <div id="tutorial"></div>
@@ -665,12 +686,7 @@
       <button id="pauseCloseBtn" aria-label="Close pause menu and resume">✕</button>
       <div class="card">
       <h2>PAUSED</h2>
-      <p>Your hole is holding its breath.<br>Mouse / WASD / arrows / touch-drag to steer.<br>Esc or P to resume.</p>
-      <div class="settingsRow">
-        <button class="setBtn" id="soundSetBtn">Sound: ON</button>
-        <button class="setBtn" id="qualityBtn">Quality: HIGH</button>
-      </div>
-      <p class="rulesText"><b>Rules:</b> swallow only what fits your hole — you slide under anything too big. Be 1 level bigger to swallow a rival (+250, +80 per their level). Cars drive the roads and people walk the sidewalks — both are swallowable when they fit. Chain bites within 1.1s to raise your combo multiplier. Sky Crate = 1,500. Respawn shield lasts 2.5s. Final total = swallow score + rank bonus (up to 2,000) + level bonus (100/level) + best-combo bonus.</p>
+      <p class="pauseHint">Drag, WASD or arrows to steer · Esc to resume</p>
       <div class="btnRow">
         <button class="bigBtn" id="resumeBtn">Resume</button>
       </div>
@@ -678,6 +694,16 @@
         <button class="subBtn yellowBtn" id="restartBtn">Restart</button>
         <button class="subBtn" id="menuBtn">Main menu</button>
       </div>
+      <div class="settingsRow">
+        <button class="setBtn" id="soundSetBtn">Sound: ON</button>
+        <button class="setBtn" id="qualityBtn">Quality: HIGH</button>
+      </div>
+      <ul class="rulesList">
+        <li><b>Eat what fits</b> — grow to eat bigger things.</li>
+        <li><b>Rivals:</b> be 1 level bigger to swallow them.</li>
+        <li><b>Combo:</b> chain bites fast for bonus points.</li>
+        <li><b>Sky Crate</b> = 1,500 pts. Biggest score wins.</li>
+      </ul>
       </div>
     </div>
   </section>
@@ -811,6 +837,27 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 if(THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 $("game3d").appendChild(renderer.domElement);
+/* Ultra High defaults ON only on a capable laptop/desktop: fine pointer,
+   hover, large screen, enough cores/memory, real GPU (not software).
+   Phones/tablets default to normal HIGH and never cycle into Ultra. */
+const isDesktopCapable=(()=>{
+  try{
+    const fine=window.matchMedia("(pointer:fine)").matches;
+    const hover=window.matchMedia("(hover:hover)").matches;
+    const large=window.innerWidth>=1024&&Math.min(window.innerWidth,window.innerHeight)>=600;
+    const cores=navigator.hardwareConcurrency||4;
+    const mem=navigator.deviceMemory||4;
+    let gpuOk=true;
+    const gl=renderer.getContext();
+    const ext=gl&&gl.getExtension("WEBGL_debug_renderer_info");
+    if(ext){
+      const r=String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||"").toLowerCase();
+      if(/swiftshader|llvmpipe|software|basic render/.test(r)) gpuOk=false;
+    }
+    return fine&&hover&&large&&cores>=4&&mem>=4&&gpuOk;
+  }catch(e){ return false; }
+})();
+if(isDesktopCapable) quality="ultra";
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fdcf7);
 scene.fog = new THREE.Fog(0x9fe0f5, 4300, 9800);
@@ -1605,7 +1652,8 @@ points.frustumCulled=false; pGeo.setDrawRange(0,0); scene.add(points);
 let particles=[];
 const burstColorCache={};
 function burst(x,y,color,n,power){
-  if(quality==='low'||perfStage>=1) n=Math.ceil(n*(quality==='low'?0.45:0.6));
+  if(quality==='ultra'&&perfStage<1) n=Math.ceil(n*1.3);
+  else if(quality==='low'||perfStage>=1) n=Math.ceil(n*(quality==='low'?0.45:0.6));
   const c=burstColorCache[color]||(burstColorCache[color]=new THREE.Color(color));
   for(let i=0;i<n;i++){
     const a=Math.random()*TAU, sp=(0.25+Math.random()*0.85)*(power||130);
@@ -1785,31 +1833,31 @@ function genCity(){
   for(const [x0,x1] of segs) for(const [y0,y1] of segs){
     const bw=x1-x0,bh=y1-y0,cx=(x0+x1)/2,cy=(y0+y1)/2;
     const roll=rnd();
-    const kind=roll<0.58?"buildings":roll<0.76?"park":roll<0.9?"parking":"plaza";
+    const kind=roll<0.65?"buildings":roll<0.79?"park":roll<0.91?"parking":"plaza";
     blocks.push({x:x0,y:y0,w:bw,h:bh,kind,tint:rnd()});
     if(kind==="buildings"){
-      if(chance(0.22)){
-        const w=rr(150,190),d=rr(140,175);
-        addObj("tower",cx,cy,{w,d,h:rr(300,430),r:Math.max(w,d)*0.56,
+      if(chance(0.2)){
+        const w=rr(145,180),d=rr(135,168);
+        addObj("tower",cx,cy,{w,d,h:rr(290,410),r:Math.max(w,d)*0.56,
           color:pick(["#7fb6e8","#93c5fd","#a5b4fc","#8ec9eb"])});
       } else {
         const cols=bw>250?2:1,rows=bh>250?2:1;
         for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
-          if(chance(0.12)) continue;
-          const w=rr(105,150),d=rr(95,140);
+          if(chance(0.06)) continue;
+          const w=rr(100,145),d=rr(92,135);
           addObj("building",x0+bw*(i+0.5)/cols+rr(-8,8),y0+bh*(j+0.5)/rows+rr(-8,8),
-            {w,d,h:rr(95,235),r:Math.max(w,d)*0.52,
+            {w,d,h:rr(90,225),r:Math.max(w,d)*0.52,
              color:pick(BUILDING_COLORS),roof:chance(0.4)?"ac":chance(0.3)?"tank":"flat"});
         }
       }
-      for(let k=0;k<5;k++){
+      for(let k=0;k<6;k++){
         const side=ri(0,3);
         const px=side===0?x0+16:side===1?x1-16:rr(x0+20,x1-20);
         const py=side===2?y0+16:side===3?y1-16:rr(y0+20,y1-20);
         addObj(pick(["hydrant","bench","tree","lamp","cone","bin","bench","lamp"]),px,py);
       }
     } else if(kind==="park"){
-      for(let k=0;k<9;k++) addObj("tree",rr(x0+34,x1-34),rr(y0+34,y1-34));
+      for(let k=0;k<10;k++) addObj("tree",rr(x0+34,x1-34),rr(y0+34,y1-34));
       for(let k=0;k<3;k++) addObj("bench",rr(x0+30,x1-30),rr(y0+30,y1-30),{angle:pick([0,Math.PI/2])});
       for(let k=0;k<3;k++) addObj(pick(["bin","hydrant","lamp","cone"]),rr(x0+24,x1-24),rr(y0+24,y1-24));
     } else if(kind==="parking"){
@@ -1817,21 +1865,26 @@ function genCity(){
       for(let j=0;j<rowsN;j++){
         const py=y0+46+j*78;
         for(let px=x0+52;px<x1-40;px+=86){
-          if(chance(0.36)) continue;
+          if(chance(0.3)) continue;
           addObj(chance(0.1)?"bus":"car",px+rr(-6,6),py,{angle:chance(0.5)?0:Math.PI});
         }
       }
       for(let k=0;k<3;k++) addObj(pick(["tree","bench","lamp","hydrant","cone"]),rr(x0+22,x1-22),rr(y0+22,y1-22));
     } else {
-      for(let k=0;k<5;k++) addObj(pick(["bench","hydrant","tree","lamp","cone","bin","bench"]),rr(x0+30,x1-30),rr(y0+30,y1-30));
-      if(chance(0.7)) addObj("car",cx+rr(-50,50),cy+rr(-50,50),{angle:rr(0,TAU)});
+      for(let k=0;k<7;k++) addObj(pick(["bench","hydrant","tree","lamp","cone","bin","bench"]),rr(x0+30,x1-30),rr(y0+30,y1-30));
+      if(chance(0.55)){
+        const w=rr(92,122),d=rr(84,112);
+        addObj("building",cx+rr(-36,36),cy+rr(-36,36),{w,d,h:rr(72,135),r:Math.max(w,d)*0.52,
+          color:pick(BUILDING_COLORS),roof:chance(0.4)?"ac":"flat"});
+      }
+      if(chance(0.6)) addObj("car",cx+rr(-50,50),cy+rr(-50,50),{angle:rr(0,TAU)});
     }
   }
   for(const c of ROAD_CENTERS){
-    for(let p=90;p<WORLD-60;p+=rr(155,235)){
+    for(let p=90;p<WORLD-60;p+=rr(150,225)){
       const side=chance(0.5)?-1:1,off=ROAD_W/2+17;
-      if(chance(0.55)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),c+side*off,p+rr(-14,14));
-      if(chance(0.55)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),p+rr(-14,14),c+side*off);
+      if(chance(0.6)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),c+side*off,p+rr(-14,14));
+      if(chance(0.6)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),p+rr(-14,14),c+side*off);
     }
   }
   const sx=1400,sy=1400;
@@ -2304,7 +2357,9 @@ function updateHoleVsHole(dt){
         refreshLabel(h);
         if(h.isPlayer){
           $("respawnTitle").textContent="SWALLOWED!";
-          $("respawnSub").textContent="Back at level "+h.level+" · shield on return";
+          $("respawnSub").textContent="Respawning in 2…";
+          announceQueue.length=0; announceTimer=0;
+          $("announce").classList.remove("on");
           $("respawnVeil").classList.add("on");
         }
         hudDirty=true;
@@ -2312,8 +2367,7 @@ function updateHoleVsHole(dt){
     } else if(!h.alive){
       h.respawnT-=dt;
       if(h.isPlayer&&h.respawnT>0)
-        $("respawnSub").textContent="Back in "+Math.max(1,Math.ceil(h.respawnT))+
-          "… level "+h.level+" · shield ready";
+        $("respawnSub").textContent="Respawning in "+Math.max(1,Math.ceil(h.respawnT))+"…";
       if(h.respawnT<=0){
         let bx=WORLD/2,by=WORLD/2,best=-1;
         for(let i=0;i<14;i++){
@@ -2327,7 +2381,7 @@ function updateHoleVsHole(dt){
         if(h.isPlayer){
           snapCamera();
           $("respawnVeil").classList.remove("on");
-          announce("BACK! Shield on 🛡️","ice");
+          announce("You're back! Shield on 🛡️","ice");
           sfx.level();
         }
       }
@@ -2698,7 +2752,7 @@ function syncScene(now){
   touched=[];
   const canLean=player&&player.alive&&state==="playing";
   if(player&&(state==="playing"||state==="menu"||state==="countdown")){
-    const sway=quality==="high"&&perfStage<1;
+    const sway=quality!=="low"&&perfStage<1;
     queryGrid(player.x,player.y,1020,o=>{
       if(o.gone||o.falling||(!o.inst&&!o.mesh)) return;
       let rx=0,rz=0,active=false;
@@ -2965,7 +3019,10 @@ $("overMenuBtn").addEventListener("click",toMenu);
 function syncSettings(){
   soundIcon();
   $("soundSetBtn").textContent="🔊 Sound: "+(soundOn?"ON":"OFF");
-  $("qualityBtn").textContent="✨ Quality: "+quality.toUpperCase();
+  $("qualityBtn").textContent="✨ Quality: "+(quality==="ultra"?"ULTRA HIGH":quality.toUpperCase());
+  $("qualityBtn").setAttribute("aria-label",isDesktopCapable
+    ?"Graphics quality: "+quality+". Activate to change."
+    :"Graphics quality: "+quality+". Ultra High is desktop only.");
 }
 $("soundBtn").addEventListener("click",()=>{
   soundOn=!soundOn; ensureAudio(); syncSettings(); if(soundOn) sfx.click();
@@ -2974,9 +3031,11 @@ $("soundSetBtn").addEventListener("click",()=>{
   soundOn=!soundOn; ensureAudio(); syncSettings(); if(soundOn) sfx.click();
 });
 $("qualityBtn").addEventListener("click",()=>{
-  quality=quality==="high"?"low":"high";
+  /* desktop cycles Ultra -> High -> Low; mobile only High <-> Low */
+  quality=isDesktopCapable
+    ?(quality==="ultra"?"high":quality==="high"?"low":"ultra")
+    :(quality==="high"?"low":"high");
   qualityDefaults(); applyQuality(); syncSettings(); ensureAudio(); sfx.click();
-  announce(quality==="high"?"Quality: HIGH ✨":"Quality: LOW — smoother on phones");
 });
 const skinRow=$("skinRow");
 SKINS.forEach(sk=>{
@@ -3024,7 +3083,11 @@ const perfStart=performance.now();
    restoring pixel ratio before shadows. */
 function qualityDefaults(){
   const dpr=window.devicePixelRatio||1;
-  if(quality==="high"){
+  if(quality==="ultra"){
+    /* supersampled render for crisp, realistic detail on desktop */
+    perfTarget=Math.min(Math.max(dpr*1.25,1.5),2.25);
+    perfMin=1.25;
+  } else if(quality==="high"){
     perfTarget=Math.min(dpr,2);
     perfMin=Math.min(perfTarget,Math.max(1.5,perfTarget-0.25));
   } else {
@@ -3039,7 +3102,18 @@ function applyQuality(){
   renderer.setPixelRatio(perfPR);
   renderer.setSize(W,H);
   sun.castShadow=perfStage<2;
-  const sm=(quality==="low"||perfStage>=1)?1024:(Math.min(W,H)>720?2048:1536);
+  const ultra=quality==="ultra";
+  renderer.toneMappingExposure=ultra?1.22:quality==="low"?1.12:1.16;
+  sun.intensity=ultra?2.9:2.65;
+  hemi.intensity=ultra?1.1:1.02;
+  fill.intensity=ultra?0.65:0.5;
+  sun.shadow.radius=ultra?3:2;
+  scene.fog.near=ultra?5400:4300;
+  scene.fog.far=ultra?11800:9800;
+  camera.far=ultra?11500:9500;
+  camera.updateProjectionMatrix();
+  const sm=ultra?(perfStage>=1?2048:4096)
+    :(quality==="low"||perfStage>=1)?1024:(Math.min(W,H)>720?2048:1536);
   if(sun.shadow.mapSize.x!==sm){
     sun.shadow.mapSize.set(sm,sm);
     if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; }
