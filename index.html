@@ -724,6 +724,81 @@
     #pauseOverlay .setBtn{min-width:132px}
     #pauseCloseBtn{top:-14px;right:-10px;width:46px;height:46px}
   }
+
+  /* === result fits one screen, no scroll; countdown clear of HUD === */
+  #finalCount,#countdown{inset:auto;left:50%;top:23%;display:block;
+    transform:translate(-50%,-50%);text-align:center;pointer-events:none;
+    min-width:1.7em;padding:.1em .3em .16em;border-radius:999px;
+    font-size:clamp(42px,min(11vw,11vh),76px);line-height:1;
+    background:rgba(255,255,255,.9);border:2px solid rgba(255,255,255,.95);
+    box-shadow:0 10px 26px rgba(8,14,54,.28)}
+  #countdown{color:#4c2fd6;text-shadow:none}
+  #finalCount{color:#e11d48;text-shadow:none}
+  #finalCount.pop{animation:finalPop2 .9s ease}
+  @keyframes finalPop2{0%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}
+    18%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+    75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
+  #overOverlay{padding:10px;
+    padding-bottom:max(10px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  #overOverlay .card{width:min(540px,calc(100vw - 20px));
+    max-height:calc(100dvh - 20px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    padding:16px 20px;overflow:hidden}
+  .overHead{display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left}
+  #overOverlay .card h2{font-size:clamp(25px,6vw,36px);line-height:1.05}
+  #overOverlay #finalRank{font-size:clamp(40px,10vw,58px);line-height:.95;white-space:nowrap}
+  #overOverlay #overSub{margin-top:5px;font-size:13.5px;line-height:1.3;text-align:left}
+  #overOverlay .statGrid{grid-template-columns:repeat(4,1fr);gap:7px;margin-top:11px}
+  #overOverlay .stat{padding:7px 3px}
+  #overOverlay .stat .v{font-size:20px;line-height:1.1}
+  #overOverlay .stat .k{font-size:8.5px;letter-spacing:.06em;line-height:1.25}
+  #overOverlay #bonusLines{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;
+    margin-top:10px;font-size:13px}
+  #overOverlay #bonusLines div{padding:2.5px 2px;gap:8px;align-items:baseline}
+  #overOverlay #bonusLines div span:last-child{white-space:nowrap}
+  #overOverlay #bonusLines .tot{font-size:16px}
+  #overOverlay #finalBoard{margin-top:10px;flex:0 0 auto;overflow:visible}
+  #overOverlay #finalBoard .brow{padding:2px 7px;font-size:13px;line-height:1.25}
+  #overOverlay .btnRow{flex-wrap:nowrap;padding-top:12px;gap:10px}
+  #overOverlay .btnRow .bigBtn{flex:1 1 auto;min-width:0;min-height:54px;
+    font-size:25px;padding:9px 16px;white-space:nowrap}
+  #overOverlay .btnRow .subBtn{flex:0 0 auto;min-height:50px;padding:8px 20px}
+  @media (max-width:640px){
+    #overOverlay .card{padding:14px 16px}
+    #overOverlay .stat .v{font-size:18px}
+    #overOverlay .stat .k{font-size:8px}
+    #overOverlay #bonusLines{font-size:12.5px;column-gap:12px}
+    #overOverlay #finalBoard .brow{padding:1.5px 6px;font-size:12.5px}
+    #overOverlay .btnRow .bigBtn{min-height:50px;font-size:22px}
+    #overOverlay .btnRow .subBtn{min-height:47px;padding:8px 16px}
+  }
+  @media (max-height:560px){
+    #overOverlay .card{padding:11px 16px}
+    #overOverlay .card h2{font-size:23px}
+    #overOverlay #finalRank{font-size:36px}
+    #overOverlay #overSub{font-size:12px;margin-top:3px}
+    #overOverlay .statGrid{margin-top:8px}
+    #overOverlay .stat{padding:5px 3px}
+    #overOverlay .stat .v{font-size:17px}
+    #overOverlay #bonusLines{margin-top:7px;font-size:12px}
+    #overOverlay #bonusLines div{padding:1.5px 2px}
+    #overOverlay #finalBoard{margin-top:7px}
+    #overOverlay #finalBoard .brow{padding:1px 6px;font-size:12px}
+    #overOverlay .btnRow{padding-top:9px}
+    #overOverlay .btnRow .bigBtn{min-height:46px;font-size:21px}
+    #overOverlay .btnRow .subBtn{min-height:44px}
+  }
+  @media (max-height:460px){
+    #overOverlay .card{padding:9px 16px}
+    #overOverlay .statGrid{margin-top:6px}
+    #overOverlay #bonusLines{margin-top:5px}
+    #overOverlay #finalBoard{margin-top:5px}
+    #overOverlay .btnRow{padding-top:7px}
+    #overOverlay .btnRow .bigBtn{min-height:42px}
+    #overOverlay .btnRow .subBtn{min-height:40px}
+    #overOverlay #overSub{display:none}
+    #overOverlay #finalBoard{display:grid;grid-template-columns:1fr 1fr;
+      grid-auto-flow:column;grid-template-rows:repeat(4,auto);column-gap:16px}
+  }
 </style>
 </head>
 <body>
@@ -819,7 +894,7 @@
       </div>
       <div class="settingsRow">
         <button class="setBtn" id="soundSetBtn">Sound: ON</button>
-        <button class="setBtn" id="qualityBtn">Quality: HIGH</button>
+        <button class="setBtn" id="qualityBtn">Quality: MEDIUM</button>
       </div>
       <ul class="rulesList">
         <li><b>Eat what fits</b> — grow to eat bigger things.</li>
@@ -833,8 +908,8 @@
 
   <section id="overOverlay" class="overlay hidden">
     <div class="card">
-      <h2 id="overTitle">Time up!</h2>
-      <div id="finalRank">#1</div>
+      <div class="overHead"><h2 id="overTitle">Time up!</h2>
+      <div id="finalRank">#1</div></div>
       <p id="overSub">You ruled the island.</p>
       <div class="statGrid">
         <div class="stat"><div class="v" id="stItems">0</div><div class="k">ITEMS SWALLOWED</div></div>
@@ -907,7 +982,7 @@ const TYPES = {
   crate:{r:19,pts:1500,xp:70,label:"Sky Crate",h:52},
 };
 const PERSON_SCALE=0.58; /* ~36 tall: under a car roof, half a car long */
-const BUILDING_COLORS = ["#c96f5a","#b85450","#2a9d8f","#f2e3c6","#e8dcc3","#9b7ede","#7c6bb0","#5b8dd9","#8ec9eb","#e9c46a","#f4a7b9","#7fb069"];
+const BUILDING_COLORS = ["#ff8a66","#ff6b81","#2ec4b6","#ffe3b3","#fff1d6","#b79ced","#8ec5ff","#5eb1ef","#a8e0f5","#ffd93b","#ffb3c9","#95d98a","#ffc46b","#7fe0d4"];
 const CAR_COLORS = ["#ef476f","#ffd166","#06d6a0","#118ab2","#f78c6b","#9b5de5","#e8e8e8","#4361ee","#fb8500","#2ec4b6"];
 const RIVALS = [
   {name:"Nova",color:"#fb8500"},{name:"Pixel",color:"#38d977"},{name:"Echo",color:"#ef233c"},
@@ -934,7 +1009,7 @@ let timeLeft = ROUND_TIME, elapsed = 0, countdownT = 0;
 let combo = 0, comboTimer = 0, bestComboMult = 1;
 let stats = {items:0, rivals:0, biggest:"—"};
 let crateDrops = [], crate = null, crateWarn = null;
-let quality='high', tutorialDone=false, lastWholeSec=ROUND_TIME, zoomKick=0, pausedFrom='playing';
+let quality='medium', tutorialDone=false, lastWholeSec=ROUND_TIME, zoomKick=0, pausedFrom='playing';
 let sessionBest = 0, coins = 0, skin = SKINS[0].color, skinRainbow = false;
 let totalObjects = 1, eatenCount = 0;
 let announceTimer = 0, boardTimer = 0, menuT = 0;
@@ -956,7 +1031,8 @@ if(THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 $("game3d").appendChild(renderer.domElement);
 /* Ultra High defaults ON only on a capable laptop/desktop: fine pointer,
    hover, large screen, enough cores/memory, real GPU (not software).
-   Phones/tablets default to normal HIGH and never cycle into Ultra. */
+   Phones/tablets default to MEDIUM; Ultra High is available there too,
+   but only when the player selects it in the pause settings. */
 const isDesktopCapable=(()=>{
   try{
     const fine=window.matchMedia("(pointer:fine)").matches;
@@ -1168,28 +1244,29 @@ function facadeTex(color, glassy){
   const t=canvasTex(256,512,(g,w,h)=>{
     g.fillStyle=color; g.fillRect(0,0,w,h);
     const grad=g.createLinearGradient(0,0,0,h);
-    grad.addColorStop(0,"rgba(255,255,255,.12)"); grad.addColorStop(1,"rgba(0,0,40,.10)");
+    grad.addColorStop(0,"rgba(255,255,255,.20)"); grad.addColorStop(1,"rgba(255,214,150,.06)");
     g.fillStyle=grad; g.fillRect(0,0,w,h);
     const cols=glassy?6:5, rows=glassy?14:11;
     const cw=w/cols, ch=h/rows;
     /* floor slab lines + pilasters give the walls real structure */
-    g.fillStyle="rgba(255,255,255,.16)";
+    g.fillStyle="rgba(255,255,255,.26)";
     for(let j=0;j<=rows;j++) g.fillRect(0,j*ch-1.5,w,3);
-    g.fillStyle="rgba(0,0,40,.14)";
+    g.fillStyle="rgba(255,255,255,.20)";
     for(let i=0;i<=cols;i++) g.fillRect(i*cw-1.5,0,3,h);
     for(let i=0;i<cols;i++) for(let j=0;j<rows;j++){
       const seedv=Math.sin(i*12.3+j*7.7+color.length*3);
       const lit=seedv>0.62, dark=seedv<-0.55;
       const x=i*cw+cw*0.2, y=j*ch+ch*0.18, ww=cw*0.6, hh=ch*0.62;
-      g.fillStyle="rgba(20,30,70,.78)"; g.fillRect(x-2.5,y-2.5,ww+5,hh+5);
-      g.fillStyle=lit?"#ffe08a":dark?"#7fb6d9":(glassy?"#bfe9ff":"#cdeeff");
+      g.fillStyle="rgba(255,255,255,.92)"; g.fillRect(x-2.5,y-2.5,ww+5,hh+5);
+      g.fillStyle=lit?"#ffe9a3":dark?"#8fd0f2":(glassy?"#c9f0ff":"#dcf5ff");
       g.fillRect(x,y,ww,hh);
-      g.fillStyle="rgba(255,255,255,.85)"; g.fillRect(x,y,ww,hh*0.3);
-      g.fillStyle="rgba(20,30,70,.35)"; g.fillRect(x+ww/2-1,y,2,hh);
-      g.fillStyle="rgba(255,255,255,.5)"; g.fillRect(x-3,y+hh+3,ww+6,2.5);
+      g.fillStyle="rgba(255,255,255,.9)"; g.fillRect(x,y,ww,hh*0.32);
+      g.fillStyle="rgba(255,255,255,.75)"; g.fillRect(x+ww/2-1,y,2,hh);
+      g.fillStyle="rgba(255,255,255,.65)"; g.fillRect(x-3,y+hh+3,ww+6,2.5);
     }
-    g.fillStyle="rgba(255,255,255,.28)"; g.fillRect(0,0,w,7);
-    g.fillStyle="rgba(0,0,0,.22)"; g.fillRect(0,h-12,w,12);
+    g.fillStyle="rgba(255,255,255,.5)"; g.fillRect(0,0,w,7);
+    g.fillStyle="rgba(255,255,255,.38)"; g.fillRect(0,0,6,h); g.fillRect(w-6,0,6,h);
+    g.fillStyle="rgba(90,60,20,.14)"; g.fillRect(0,h-10,w,10);
   });
   t.wrapS=t.wrapT=THREE.RepeatWrapping;
   facadeCache[key]=t; return t;
@@ -1200,7 +1277,7 @@ function shadeHex(hex,f){
   return "rgb("+r+","+g+","+b+")";
 }
 const roofTex=canvasTex(256,256,(g,w,h)=>{
-  g.fillStyle="#93a1b5"; g.fillRect(0,0,w,h);
+  g.fillStyle="#b3c2d4"; g.fillRect(0,0,w,h);
   g.strokeStyle="rgba(255,255,255,.32)"; g.lineWidth=3;
   for(let i=0;i<=4;i++){
     g.beginPath(); g.moveTo(i*w/4,0); g.lineTo(i*w/4,h); g.stroke();
@@ -1215,8 +1292,8 @@ const roofTex=canvasTex(256,256,(g,w,h)=>{
 roofTex.wrapS=roofTex.wrapT=THREE.RepeatWrapping;
 const holeTex=canvasTex(512,512,(g,w,h)=>{
   const lin=g.createLinearGradient(0,0,0,h);
-  lin.addColorStop(0,"#2b46d8"); lin.addColorStop(0.38,"#101a5e");
-  lin.addColorStop(0.72,"#04061c"); lin.addColorStop(1,"#000000");
+  lin.addColorStop(0,"#3550e0"); lin.addColorStop(0.38,"#16206e");
+  lin.addColorStop(0.72,"#05071f"); lin.addColorStop(1,"#000000");
   g.fillStyle=lin; g.fillRect(0,0,w,h);
   const grad=g.createRadialGradient(w/2,h*0.58,10,w/2,h/2,w/2);
   grad.addColorStop(0,"rgba(0,0,0,.92)"); grad.addColorStop(0.55,"rgba(0,0,10,.45)");
@@ -1230,6 +1307,8 @@ const holeTex=canvasTex(512,512,(g,w,h)=>{
   g.beginPath(); g.arc(w/2,h/2,w*0.43,Math.PI*0.08,Math.PI*0.72); g.stroke();
   g.strokeStyle="rgba(255,255,255,.85)"; g.lineWidth=13;
   g.beginPath(); g.arc(w/2,h/2,w*0.455,Math.PI*1.08,Math.PI*1.52); g.stroke();
+  g.strokeStyle="rgba(130,175,255,.5)"; g.lineWidth=9;
+  g.beginPath(); g.arc(w/2,h/2,w*0.478,0,TAU); g.stroke();
 });
 holeTex.anisotropy=8;
 const glowTex=canvasTex(128,128,(g,w,h)=>{
@@ -1377,13 +1456,13 @@ function facadeMat(color,tower,repY){
   if(!facadeMatCache[key]){
     const tex=facadeTex(color,tower).clone();
     tex.needsUpdate=true; tex.repeat.set(1,repY);
-    facadeMatCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:tower?0.32:0.72,metalness:tower?0.25:0.03});
+    facadeMatCache[key]=new THREE.MeshStandardMaterial({map:tex,roughness:tower?0.26:0.58,metalness:tower?0.22:0.04});
   }
   return facadeMatCache[key];
 }
 function roofMat(color){
   if(!roofMatCache[color])
-    roofMatCache[color]=new THREE.MeshStandardMaterial({map:roofTex,color:new THREE.Color(shadeHex(color,0.92)),roughness:0.9});
+    roofMatCache[color]=new THREE.MeshStandardMaterial({map:roofTex,color:new THREE.Color(shadeHex(color,1.08)),roughness:0.9});
   return roofMatCache[color];
 }
 const beaconMat=new THREE.MeshStandardMaterial({color:0xff2233,emissive:0xff2233,emissiveIntensity:1.6,roughness:0.4});
@@ -1399,32 +1478,32 @@ function buildingMesh(o){
   body.scale.set(o.w,o.h,o.d); body.position.y=o.h/2;
   grp.add(body);
   const extras=[
-    part(BOX,shadeHex(o.color,0.78),0,o.h+3,0,0,0,0,o.w+7,9,o.d+7),
-    part(BOX,shadeHex(o.color,0.66),0,7,0,0,0,0,o.w+9,14,o.d+9),
-    part(BOX,"#2b3350",0,18,o.d/2+2,0,0,0,22,36,3),
+    part(BOX,shadeHex(o.color,1.16),0,o.h+3,0,0,0,0,o.w+7,9,o.d+7),
+    part(BOX,shadeHex(o.color,0.88),0,7,0,0,0,0,o.w+9,14,o.d+9),
+    part(BOX,"#1597b8",0,18,o.d/2+2,0,0,0,22,36,3),
     part(BOX,"#ffd93b",0,42,o.d/2+2.5,0,0,0,34,8,3),
-    part(BOX,shadeHex(o.color,0.55),0,39,o.d/2+9,0.5,0,0,36,3,16),
-    part(BOX,"#cfd8dc",0,2,o.d/2+8,0,0,0,30,4,14),
+    part(BOX,shadeHex(o.color,1.05),0,39,o.d/2+9,0.5,0,0,36,3,16),
+    part(BOX,"#eef4f8",0,2,o.d/2+8,0,0,0,30,4,14),
   ];
   if(!tower){
     const acY=Math.min(o.h-26,64+((o.seed*37)%70));
-    extras.push(part(BOX,"#e8eef2",-o.w*0.28,acY,o.d/2+3,0,0,0,17,13,6));
-    extras.push(part(BOX,"#e8eef2",o.w*0.3,acY+34,o.d/2+3,0,0,0,17,13,6));
+    extras.push(part(BOX,"#f2f7fa",-o.w*0.28,acY,o.d/2+3,0,0,0,17,13,6));
+    extras.push(part(BOX,"#f2f7fa",o.w*0.3,acY+34,o.d/2+3,0,0,0,17,13,6));
   }
   if(tower){
-    extras.push(part(CYL,"#5b6472",0,o.h+38,0,0,0,0,2.6,64,2.6));
+    extras.push(part(CYL,"#7c8aa0",0,o.h+38,0,0,0,0,2.6,64,2.6));
     extras.push(part(BOX,o.color,0,o.h+20,0,0,0,0,o.w*0.52,30,o.d*0.52));
     const beacon=new THREE.Mesh(SPH,beaconMat);
     beacon.scale.set(6,6,6); beacon.position.y=o.h+73; grp.add(beacon);
   } else if(o.roof==="ac"){
-    extras.push(part(BOX,"#cfd8dc",-o.w*0.14,o.h+14,-o.d*0.1,0,0,0,o.w*0.4,17,o.d*0.34));
+    extras.push(part(BOX,"#d7e3ec",-o.w*0.14,o.h+14,-o.d*0.1,0,0,0,o.w*0.4,17,o.d*0.34));
     extras.push(part(CYL,"#90a4ae",-o.w*0.14,o.h+24,-o.d*0.1,0,0,0,11,4,11));
   } else if(o.roof==="tank"){
-    extras.push(part(BOX,"#8d6e63",o.w*0.2,o.h+16,o.d*0.14,0,0,0,7,20,7));
-    extras.push(part(CYL,"#a1887f",o.w*0.2,o.h+38,o.d*0.14,0,0,0,17,26,17));
-    extras.push(part(CONE,"#6d4c41",o.w*0.2,o.h+59,o.d*0.14,0,0,0,19,17,19));
+    extras.push(part(BOX,"#b08968",o.w*0.2,o.h+16,o.d*0.14,0,0,0,7,20,7));
+    extras.push(part(CYL,"#c19a7b",o.w*0.2,o.h+38,o.d*0.14,0,0,0,17,26,17));
+    extras.push(part(CONE,"#8d6e63",o.w*0.2,o.h+59,o.d*0.14,0,0,0,19,17,19));
   } else {
-    extras.push(part(BOX,"#b0bec5",o.w*0.16,o.h+12,o.d*0.12,0,0,0,o.w*0.3,13,o.d*0.26));
+    extras.push(part(BOX,"#cfdde8",o.w*0.16,o.h+12,o.d*0.12,0,0,0,o.w*0.3,13,o.d*0.26));
   }
   const extrasMesh=new THREE.Mesh(mergedGeo(extras),vcMat);
   cityDisposables.push(extrasMesh.geometry);
@@ -1691,24 +1770,27 @@ function makeHoleMesh(h){
   const shadowDisc=new THREE.Mesh(new THREE.CircleGeometry(1.04,72),
     new THREE.MeshBasicMaterial({color:0x060a1e,transparent:true,opacity:0.20,depthWrite:false}));
   shadowDisc.rotation.x=-Math.PI/2; shadowDisc.position.y=1.0; grp.add(shadowDisc);
-  const whiteRing=new THREE.Mesh(new THREE.RingGeometry(1.055,1.095,96),
+  const whiteRing=new THREE.Mesh(new THREE.RingGeometry(1.085,1.12,96),
     new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
   whiteRing.rotation.x=-Math.PI/2; whiteRing.position.y=1.5; grp.add(whiteRing);
-  const rimRing=new THREE.Mesh(new THREE.RingGeometry(0.95,1.06,96),
+  const rimRing=new THREE.Mesh(new THREE.RingGeometry(0.90,1.09,96),
     new THREE.MeshBasicMaterial({color:new THREE.Color(h.color),side:THREE.DoubleSide}));
   rimRing.rotation.x=-Math.PI/2; rimRing.position.y=1.9; grp.add(rimRing);
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(0.97,96),
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(0.93,96),
     new THREE.MeshBasicMaterial({map:holeTex}));
   disc.rotation.x=-Math.PI/2; disc.position.y=2.7; grp.add(disc);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.99,0.072,16,96),
-    new THREE.MeshStandardMaterial({color:new THREE.Color(h.color),roughness:0.32,metalness:0.1,
-      emissive:new THREE.Color(h.color),emissiveIntensity:0.35}));
+  const innerLip=new THREE.Mesh(new THREE.RingGeometry(0.80,0.925,96),
+    new THREE.MeshBasicMaterial({color:0x0a0e2e,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+  innerLip.rotation.x=-Math.PI/2; innerLip.position.y=3.1; grp.add(innerLip);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.995,0.105,18,96),
+    new THREE.MeshStandardMaterial({color:new THREE.Color(h.color),roughness:0.26,metalness:0.08,
+      emissive:new THREE.Color(h.color),emissiveIntensity:0.42}));
   rim.rotation.x=Math.PI/2; rim.scale.z=0.55; rim.position.y=3.6; grp.add(rim);
   const xrayDisc=new THREE.Mesh(new THREE.CircleGeometry(0.97,72),
     new THREE.MeshBasicMaterial({color:0x05060f,transparent:true,opacity:h.isPlayer?0.34:0.22,
       side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
   xrayDisc.rotation.x=-Math.PI/2; xrayDisc.position.y=5.5; xrayDisc.renderOrder=19; grp.add(xrayDisc);
-  const xray=new THREE.Mesh(new THREE.RingGeometry(0.96,1.12,72),
+  const xray=new THREE.Mesh(new THREE.RingGeometry(0.94,1.15,72),
     new THREE.MeshBasicMaterial({color:new THREE.Color(h.color),transparent:true,opacity:h.isPlayer?0.85:0.6,
       side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
   xray.rotation.x=-Math.PI/2; xray.position.y=6; xray.renderOrder=20; grp.add(xray);
@@ -1723,7 +1805,7 @@ function makeHoleMesh(h){
   label.renderOrder=30; grp.add(label);
   holeGroup.add(grp);
   h.mesh=grp; h.disc=disc; h.rim=rim; h.glow=rimRing; h.whiteRing=whiteRing;
-  h.shadowDisc=shadowDisc; h.xray=xray; h.xrayDisc=xrayDisc; h.shield=shield; h.rimHi=rimHi; h.label=label; h.labelKey="";
+  h.shadowDisc=shadowDisc; h.innerLip=innerLip; h.xray=xray; h.xrayDisc=xrayDisc; h.shield=shield; h.rimHi=rimHi; h.label=label; h.labelKey="";
   refreshLabel(h,true);
 }
 function refreshLabel(h,force){
@@ -1752,12 +1834,12 @@ function syncHoleMesh(h,now){
   }
   h.mesh.position.set(h.x-HALF,0,h.y-HALF);
   h.disc.scale.set(s,s,1); h.rim.scale.set(s,s,0.55);
-  h.glow.scale.set(s,s,1); h.whiteRing.scale.set(s,s,1); h.shield.scale.set(s,s,1); h.xray.scale.set(s,s,1); h.xrayDisc.scale.set(s,s,1);
+  h.glow.scale.set(s,s,1); h.whiteRing.scale.set(s,s,1); if(h.innerLip) h.innerLip.scale.set(s,s,1); h.shield.scale.set(s,s,1); h.xray.scale.set(s,s,1); h.xrayDisc.scale.set(s,s,1);
   h.shadowDisc.scale.set(s*1.03,s*0.97,1);
   h.shadowDisc.position.set(s*0.07,0.9,s*0.09);
   h.disc.rotation.z=h.swirl*0.35;
   if(h.rimHi){ h.rimHi.scale.set(s,s,1); h.rimHi.rotation.z=-h.swirl*0.8; }
-  h.rim.material.emissiveIntensity=0.22+h.pulse*0.55+(h.isPlayer?0.1:0);
+  h.rim.material.emissiveIntensity=0.32+h.pulse*0.55+(h.isPlayer?0.12:0);
   if(h.isPlayer&&skinRainbow){
     const hue=(now*0.00012)%1;
     h.rim.material.color.setHSL(hue,0.9,0.6);
@@ -2065,7 +2147,7 @@ function genCity(){
             w,d,h:opts.spec?rr(opts.spec.h[0],opts.spec.h[1])
                  :opts.tower?rr(290,410):rr(90,225),
             r:Math.max(w,d)*(opts.tower?0.56:0.52),
-            color:opts.tower?pick(["#7fb6e8","#93c5fd","#a5b4fc","#8ec9eb"])
+            color:opts.tower?pick(["#6ec1ff","#8fd0ff","#a5b4fc","#7dd3fc","#c4b5fd"])
                             :pick(BUILDING_COLORS),
             roof:chance(0.4)?"ac":chance(0.3)?"tank":"flat"});
           if(o) return o;
@@ -2552,7 +2634,15 @@ function awardSwallow(hole,obj){
 }
 
 /* ---------- swallowing (3D tilt / spin / sink) ---------- */
-function edible(hole,obj){ return obj.r<=hole.r*1.06; }
+/* Size gating: an item is edible only when the hole is both big enough
+   (item radius fits the hole) AND at the level that unlocks its type.
+   The level gate matters for buildings/towers, whose radius scales with
+   their footprint — a small cluster building must not be eatable by a
+   level-3 hole just because its scaled radius is small. */
+const MIN_EAT_LEVEL={tree:2,car:3,bus:5,building:7,tower:11};
+function edible(hole,obj){
+  return hole.level>=(MIN_EAT_LEVEL[obj.type]||1)&&obj.r<=hole.r*1.06;
+}
 /* Pass-through movement: holes go under buildings/items freely (x-ray rim
    keeps them visible); eating is decided purely by hole size vs item size. */
 function swallowCheck(hole,o){
@@ -3212,7 +3302,42 @@ function updateBoard(){
 
 /* ---------- game flow ---------- */
 function show(id,on){ $(id).classList.toggle("hidden",!on); }
+/* Fullscreen on the Play/start tap where the browser allows it.
+   iOS Safari has no element fullscreen: the request is skipped and
+   the game simply fills the viewport as before. Pausing or going to
+   the menu exits fullscreen, so getting out is always one tap; an
+   external exit (Esc / swipe) during play pauses the game. */
+let fsExitIntentional=false;
+function fsElement(){ return document.fullscreenElement||document.webkitFullscreenElement||null; }
+function enterFullscreen(){
+  try{
+    if(fsElement()) return;
+    const el=$("wrap");
+    const req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(!req) return;
+    const p=req.call(el);
+    if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+function exitFullscreen(){
+  try{
+    if(!fsElement()) return;
+    fsExitIntentional=true;
+    const ex=document.exitFullscreen||document.webkitExitFullscreen;
+    if(!ex){ fsExitIntentional=false; return; }
+    const p=ex.call(document);
+    if(p&&p.catch) p.catch(()=>{ fsExitIntentional=false; });
+  }catch(e){ fsExitIntentional=false; }
+}
+function onFsChange(){
+  const intentional=fsExitIntentional; fsExitIntentional=false;
+  resize();
+  if(!fsElement()&&!intentional&&(state==="playing"||state==="countdown")) pauseGame();
+}
+document.addEventListener("fullscreenchange",onFsChange);
+document.addEventListener("webkitfullscreenchange",onFsChange);
 function startGame(){
+  enterFullscreen();
   ensureAudio(); sfx.click();
   if(elapsed>0&&state==="over") tutorialDone=true;
   resetRound();
@@ -3224,13 +3349,14 @@ function startGame(){
 }
 function pauseGame(){
   if(state!=="playing"&&state!=="countdown") return;
-  pausedFrom=state; state="paused"; show("pauseOverlay",true); sfx.click();
+  pausedFrom=state; state="paused"; show("pauseOverlay",true); exitFullscreen(); sfx.click();
 }
 function resumeGame(){
   if(state!=="paused") return;
-  ensureAudio(); state=pausedFrom; show("pauseOverlay",false); sfx.click();
+  enterFullscreen(); ensureAudio(); state=pausedFrom; show("pauseOverlay",false); sfx.click();
 }
 function toMenu(){
+  exitFullscreen();
   state="menu"; menuT=0;
   show("pauseOverlay",false); show("overOverlay",false); show("hud",false); show("menu",true);
   $("tutorial").classList.remove("on");
@@ -3301,9 +3427,8 @@ function syncSettings(){
   soundIcon();
   $("soundSetBtn").textContent="🔊 Sound: "+(soundOn?"ON":"OFF");
   $("qualityBtn").textContent="✨ Quality: "+(quality==="ultra"?"ULTRA HIGH":quality.toUpperCase());
-  $("qualityBtn").setAttribute("aria-label",isDesktopCapable
-    ?"Graphics quality: "+quality+". Activate to change."
-    :"Graphics quality: "+quality+". Ultra High is desktop only.");
+  $("qualityBtn").setAttribute("aria-label",
+    "Graphics quality: "+quality+". Activate to change. Ultra High is available if you select it.");
 }
 $("soundBtn").addEventListener("click",()=>{
   soundOn=!soundOn; ensureAudio(); syncSettings(); if(soundOn) sfx.click();
@@ -3312,10 +3437,10 @@ $("soundSetBtn").addEventListener("click",()=>{
   soundOn=!soundOn; ensureAudio(); syncSettings(); if(soundOn) sfx.click();
 });
 $("qualityBtn").addEventListener("click",()=>{
-  /* desktop cycles Ultra -> High -> Low; mobile only High <-> Low */
-  quality=isDesktopCapable
-    ?(quality==="ultra"?"high":quality==="high"?"low":"ultra")
-    :(quality==="high"?"low":"high");
+  /* every device cycles Medium -> High -> Ultra High -> Low;
+     Ultra is only ever reached by this tap, never by default on a phone */
+  const order=["medium","high","ultra","low"];
+  quality=order[(order.indexOf(quality)+1)%order.length];
   qualityDefaults(); applyQuality(); syncSettings(); ensureAudio(); sfx.click();
 });
 const skinRow=$("skinRow");
@@ -3365,11 +3490,18 @@ const perfStart=performance.now();
 function qualityDefaults(){
   const dpr=window.devicePixelRatio||1;
   if(quality==="ultra"){
-    /* supersampled render for crisp, realistic detail on desktop */
-    perfTarget=Math.min(Math.max(dpr*1.25,1.5),2.25);
+    /* supersampled render for crisp, realistic detail; on a phone the
+       cap stays lower so a chosen Ultra still runs responsively, and
+       the fps governor below can step it down if the device struggles */
+    perfTarget=isDesktopCapable
+      ?Math.min(Math.max(dpr*1.25,1.5),2.25)
+      :Math.min(Math.max(dpr,1.75),2.25);
     perfMin=1.25;
   } else if(quality==="high"){
     perfTarget=Math.min(dpr,2);
+    perfMin=Math.min(perfTarget,Math.max(1.5,perfTarget-0.25));
+  } else if(quality==="medium"){
+    perfTarget=Math.min(dpr,1.85);
     perfMin=Math.min(perfTarget,Math.max(1.5,perfTarget-0.25));
   } else {
     perfTarget=Math.min(dpr,1.75);
@@ -3393,8 +3525,8 @@ function applyQuality(){
   scene.fog.far=ultra?11800:9800;
   camera.far=ultra?11500:9500;
   camera.updateProjectionMatrix();
-  const sm=ultra?(perfStage>=1?2048:4096)
-    :(quality==="low"||perfStage>=1)?1024:(Math.min(W,H)>720?2048:1536);
+  const sm=ultra?(perfStage>=1||!isDesktopCapable?2048:4096)
+    :(quality==="low"||perfStage>=1)?1024:quality==="medium"?1536:2048;
   if(sun.shadow.mapSize.x!==sm){
     sun.shadow.mapSize.set(sm,sm);
     if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; }
