@@ -2008,52 +2008,173 @@ function awardSwallow(hole,obj){
 
 /* ---------- swallowing (3D tilt / spin / sink) ---------- */
 function edible(hole,obj){ return obj.r<=hole.r*1.06; }
-/* Slide, never stick: push out along the real wall normal (buildings are
-   rectangles, so corners round off naturally), kill only the velocity
-   heading into the wall and keep the sideways part, and when the player
-   pushes head-on, glide toward the nearest corner instead of jamming.
+/* Smart glide, never stick. Three layers, same for player and rivals:
+   1. steerAssist() bends the desired direction around a too-big obstacle
+      BEFORE contact, so the hole curves around walls and corners at full
+      speed instead of hitting them and scraping.
+   2. The collision radius is far smaller than the visual rim and building
+      corners are generously rounded, so the rim tucks under walls and
+      squeezes through gaps that look too narrow.
+   3. resolveContacts() is only a safety net: push out along the wall
+      normal, convert the into-wall velocity into sideways glide at (near)
+      full speed — no wall friction, never a dead stop head-on.
    The slide direction is remembered briefly so a seam between two
    side-by-side buildings can't flip it back and forth. */
+function collisionRadius(hole){ return hole.r*0.42; }
+/* Contact info vs one obstacle: unit normal (pointing out of the obstacle,
+   toward the hole) and gap = distance from the hole centre to the expanded
+   obstacle surface (negative = overlapping). Null only if centres coincide. */
+function obstacleContact(hole,o,cr){
+  const dx=hole.x-o.x, dy=hole.y-o.y;
+  if((o.type==="building"||o.type==="tower")&&o.w>0){
+    const hw=o.w/2, hd=o.d/2;
+    const corner=Math.min(38,hw*0.55,hd*0.55); /* generous corner rounding */
+    const iw=hw-corner, id=hd-corner;
+    const px=dx-clamp(dx,-iw,iw), py=dy-clamp(dy,-id,id);
+    const d2=px*px+py*py;
+    if(d2>0.001){
+      const d=Math.sqrt(d2);
+      return {nx:px/d, ny:py/d, gap:d-(cr+corner)};
+    }
+    /* centre inside the footprint: leave by the nearest wall */
+    const ex=iw-Math.abs(dx), ey=id-Math.abs(dy);
+    if(ex<ey) return {nx:dx>=0?1:-1, ny:0, gap:-(ex+corner+cr)};
+    return {nx:0, ny:dy>=0?1:-1, gap:-(ey+corner+cr)};
+  }
+  const d=Math.sqrt(dx*dx+dy*dy);
+  if(d<0.01) return null;
+  return {nx:dx/d, ny:dy/d, gap:d-(o.r*0.72+cr)};
+}
+function pickSlideSign(hole,o,tx,ty,ix,iy){
+  const it=ix*tx+iy*ty;
+  if(Math.abs(it)>0.10) return it>0?1:-1; /* follow the player's sideways intent */
+  if(hole.slideCd>0&&Math.abs((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0.5)
+    return ((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0?1:-1; /* keep gliding the same way */
+  return ((hole.x-o.x)*tx+(hole.y-o.y)*ty)>=0?1:-1; /* nearest corner */
+}
+/* Bend unit input (dx,dy) around the most threatening too-big obstacle.
+   Strength grows smoothly as the wall nears and with how head-on the push
+   is; at the wall the desired direction is almost purely tangential, so
+   speed is preserved (the caller re-normalises) and the hole flows around
+   the corner as the normal rotates. In a narrow corridor between two
+   opposing walls the assist mostly stands down so the hole threads the
+   gap instead of zig-zagging between them. */
+function steerAssist(hole,dx,dy){
+  const cr=collisionRadius(hole);
+  const look=52+hole.r*0.42;
+  let best=null,bestProx=0,corridor=false;
+  /* Combined normal of every nearby wall, weighted by closeness. At the
+     seam between two side-by-side buildings the individual corner normals
+     point diagonally into the notch between them; combined they point
+     straight out of the wall, so the hole glides along the seam instead
+     of being steered into the pocket and trapped there. In a corridor the
+     opposing normals cancel, which stands the assist down. */
+  let sumX=0,sumY=0,sumW=0,centreX=0,centreY=0;
+  const candidates=[];
+  const consider=o=>{
+    if(o.gone||o.falling||o.type==="crate"||edible(hole,o)) return;
+    const reach=(o.w>0?Math.max(o.w,o.d)/2:o.r)+cr+look+6;
+    const ox=o.x-hole.x, oy=o.y-hole.y;
+    if(ox*ox+oy*oy>reach*reach) return;
+    const c=obstacleContact(hole,o,cr);
+    if(!c||c.gap>look) return;
+    const headOn=-(dx*c.nx+dy*c.ny);
+    if(headOn<0.10) return; /* moving away or parallel: leave it alone */
+    let prox=clamp(1-c.gap/look,0,1);
+    prox=prox*prox*(3-2*prox);
+    if(best&&c.nx*best.nx+c.ny*best.ny<-0.55&&c.gap<look*0.9) corridor=true;
+    if(prox>bestProx){ best={o,nx:c.nx,ny:c.ny}; bestProx=prox; }
+    const w=prox*prox;
+    sumX+=c.nx*w; sumY+=c.ny*w; sumW+=w;
+    centreX+=o.x*w; centreY+=o.y*w;
+    candidates.push(o);
+  };
+  queryGrid(hole.x,hole.y,hole.r+220,consider);
+  for(const o of allMovers) consider(o);
+  if(!best||bestProx<=0.01) return null;
+  const sumLen=Math.sqrt(sumX*sumX+sumY*sumY);
+  let nx,ny;
+  if(sumLen>0.3*sumW){ nx=sumX/sumLen; ny=sumY/sumLen; }
+  else { nx=best.nx; ny=best.ny; corridor=true; } /* normals cancel: a gap */
+  const headOn=-(dx*nx+dy*ny);
+  if(headOn<0.08) return null;
+  /* squared head-on: a glancing approach is nudged, a dead-on push is
+     turned fully sideways at the wall */
+  let a=clamp(1.25*bestProx*headOn*headOn,0,0.94);
+  if(corridor) a*=0.3;
+  /* Probe ahead along the input: if the way through is actually open
+     (threading a gap, glancing past a corner) barely deflect at all.
+     Only a probe that lands inside a wall earns the full glide. */
+  const probeDist=34+hole.r*0.5;
+  const probe={x:hole.x+dx*probeDist, y:hole.y+dy*probeDist};
+  let blocked=false;
+  for(const o of candidates){
+    const c=obstacleContact(probe,o,cr);
+    if(c&&c.gap<2){ blocked=true; break; }
+  }
+  if(!blocked) a*=0.35;
+  if(a<0.02) return null;
+  const tx=-ny, ty=nx;
+  const centre=sumW>0?{x:centreX/sumW,y:centreY/sumW}:best.o;
+  const sign=pickSlideSign(hole,centre,tx,ty,dx,dy);
+  if(a>0.18){ hole.slideX=tx*sign; hole.slideY=ty*sign; hole.slideCd=0.9; }
+  let bx=dx*(1-a)+tx*sign*a, by=dy*(1-a)+ty*sign*a;
+  const bl=Math.sqrt(bx*bx+by*by);
+  if(bl<0.001) return null;
+  return {x:bx/bl, y:by/bl, a};
+}
 function slideAlongWall(hole,o,nx,ny){
   const vn=hole.vx*nx+hole.vy*ny;
   if(vn<0){ hole.vx-=vn*nx; hole.vy-=vn*ny; }
   const ix=hole.inX||0, iy=hole.inY||0;
-  if(-(ix*nx+iy*ny)<0.55) return; /* not pushing into this wall */
-  const tx=-ny, ty=nx, it=ix*tx+iy*ty;
-  let sign;
-  if(Math.abs(it)>0.12) sign=it>0?1:-1;
-  else if(hole.slideCd>0&&Math.abs((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0.5)
-    sign=((hole.slideX||0)*tx+(hole.slideY||0)*ty)>0?1:-1;
-  else sign=((hole.x-o.x)*tx+(hole.y-o.y)*ty)>=0?1:-1;
+  if(-(ix*nx+iy*ny)<0.22) return; /* not pushing into this wall */
+  const tx=-ny, ty=nx;
+  const sign=pickSlideSign(hole,o,tx,ty,ix,iy);
   hole.slideX=tx*sign; hole.slideY=ty*sign; hole.slideCd=0.9;
+  /* no friction: glide sideways at the speed the input asks for */
+  const want=(hole.maxSpeed||260)*(hole.inMag==null?1:hole.inMag)*0.97;
   const vt=hole.vx*tx+hole.vy*ty;
-  if(vt*sign<165){ hole.vx+=(sign*165-vt)*tx; hole.vy+=(sign*165-vt)*ty; }
+  if(vt*sign<want){ hole.vx+=(sign*want-vt)*tx; hole.vy+=(sign*want-vt)*ty; }
 }
-function resolveCollision(hole,o){
-  const cr=hole.r*0.55; /* rim may tuck under a wall; centre stays out */
-  if((o.type==="building"||o.type==="tower")&&o.w>0){
-    const hw=o.w/2, hd=o.d/2, dx=hole.x-o.x, dy=hole.y-o.y;
-    const px=dx-clamp(dx,-hw,hw), py=dy-clamp(dy,-hd,hd);
-    const d2=px*px+py*py;
-    let nx,ny,pen;
-    if(d2>0.001){
-      const d=Math.sqrt(d2);
-      if(d>=cr) return;
-      nx=px/d; ny=py/d; pen=cr-d;
-    } else { /* centre inside the footprint: leave by the nearest wall */
-      const ex=hw-Math.abs(dx), ey=hd-Math.abs(dy);
-      if(ex<ey){ nx=dx>=0?1:-1; ny=0; pen=ex+cr; }
-      else { nx=0; ny=dy>=0?1:-1; pen=ey+cr; }
+/* Safety net for every simultaneous contact: push out of the deepest
+   overlap (re-checking, since leaving one building can enter its
+   neighbour), then glide along the COMBINED wall normal at full speed.
+   Resolving buildings one at a time let the seam notch between two of
+   them cancel the slide out and trap the hole vibrating in place. */
+function resolveContacts(hole,list){
+  const cr=collisionRadius(hole);
+  for(let iter=0;iter<3;iter++){
+    let deepest=null;
+    for(const o of list){
+      const c=obstacleContact(hole,o,cr);
+      if(c&&(!deepest||c.gap<deepest.c.gap)) deepest={o,c};
     }
-    hole.x+=nx*pen; hole.y+=ny*pen;
-    slideAlongWall(hole,o,nx,ny);
+    if(!deepest||deepest.c.gap>=-0.01) break;
+    hole.x-=deepest.c.nx*deepest.c.gap;
+    hole.y-=deepest.c.ny*deepest.c.gap;
+  }
+  let sumX=0,sumY=0,sumW=0,centreX=0,centreY=0,near=null;
+  for(const o of list){
+    const c=obstacleContact(hole,o,cr);
+    if(!c||c.gap>8) continue;
+    const w=clamp(1-c.gap/28,0.15,1);
+    sumX+=c.nx*w; sumY+=c.ny*w; sumW+=w;
+    centreX+=o.x*w; centreY+=o.y*w;
+    if(!near||c.gap<near.c.gap) near={o,c};
+  }
+  if(!near) return;
+  const sumLen=Math.sqrt(sumX*sumX+sumY*sumY);
+  if(sumLen>0.25*sumW){
+    slideAlongWall(hole,{x:centreX/sumW,y:centreY/sumW},sumX/sumLen,sumY/sumLen);
   } else {
-    const dx=hole.x-o.x, dy=hole.y-o.y, minD=o.r*0.72+cr;
-    const d=Math.sqrt(dx*dx+dy*dy);
-    if(d<0.01||d>=minD) return;
-    const nx=dx/d, ny=dy/d;
-    hole.x+=nx*(minD-d); hole.y+=ny*(minD-d);
-    slideAlongWall(hole,o,nx,ny);
+    /* opposing walls (squeezing through a gap): no sideways shove, just
+       cancel velocity into each wall and keep flowing forward */
+    for(const o of list){
+      const c=obstacleContact(hole,o,cr);
+      if(!c||c.gap>8) continue;
+      const vn=hole.vx*c.nx+hole.vy*c.ny;
+      if(vn<0){ hole.vx-=vn*c.nx; hole.vy-=vn*c.ny; }
+    }
   }
 }
 function swallowCheck(hole,o){
@@ -2073,18 +2194,25 @@ function swallowCheck(hole,o){
         sx:o.x,sy:o.y,spin:(Math.random()-0.5)*(big?2.4:o.r>30?5:9),
         tilt:(Math.random()-0.5)*(big?0.55:1.0),tiltAxis:Math.random()*TAU});
     }
-  } else {
-    resolveCollision(hole,o);
   }
 }
 function trySwallow(hole){
   if(!hole.alive||hole.fallT>=0) return;
   /* two passes so a corner between two buildings settles in one frame
-     instead of ping-ponging between them */
+     instead of ping-ponging between them; too-big obstacles are collected
+     and resolved together along their combined normal (see above) */
   for(let pass=0;pass<2;pass++){
-    queryGrid(hole.x,hole.y,hole.r+170,o=>swallowCheck(hole,o));
-    for(const o of allMovers) swallowCheck(hole,o);
+    const contacts=[];
+    const check=o=>{
+      if(o.gone||o.falling) return;
+      if(edible(hole,o)){ swallowCheck(hole,o); return; }
+      const c=obstacleContact(hole,o,collisionRadius(hole));
+      if(c&&c.gap<10) contacts.push(o);
+    };
+    queryGrid(hole.x,hole.y,hole.r+200,check);
+    for(const o of allMovers) check(o);
     if(crate&&!crate.gone) swallowCheck(hole,crate);
+    if(contacts.length) resolveContacts(hole,contacts);
   }
 }
 function updateFalling(dt){
@@ -2219,11 +2347,19 @@ function moveHole(h,dirX,dirY,dt){
   const speed=(315-Math.min(88,h.r*0.43))*h.speedMul;
   const len=Math.sqrt(dirX*dirX+dirY*dirY);
   const mag=Math.min(1,len);
-  const tx=len>0.01?dirX/len*speed*mag:0;
-  const ty=len>0.01?dirY/len*speed*mag:0;
-  h.inX=len>0.01?dirX/len*mag:0; /* steering intent, for wall sliding */
+  h.maxSpeed=speed; h.inMag=mag;
+  h.inX=len>0.01?dirX/len*mag:0; /* raw steering intent, for wall sliding */
   h.inY=len>0.01?dirY/len*mag:0;
   if(h.slideCd>0) h.slideCd-=dt;
+  /* smart glide: bend the desired direction around too-big buildings
+     before contact, at undiminished speed (player and rivals alike) */
+  let ux=len>0.01?dirX/len:0, uy=len>0.01?dirY/len:0;
+  if(len>0.01){
+    const assist=steerAssist(h,ux,uy);
+    if(assist){ ux=assist.x; uy=assist.y; }
+  }
+  const tx=ux*speed*mag;
+  const ty=uy*speed*mag;
   /* exponential damping: identical feel at 30/60/120Hz, fast attack,
      slightly softer stop so direction changes feel instant, not floaty */
   const rate=len>0.01?(h.isPlayer?16:9.5):(h.isPlayer?12:8);
