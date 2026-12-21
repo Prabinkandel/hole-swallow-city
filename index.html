@@ -544,6 +544,66 @@
     #announce{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #respawnCard{padding:13px 24px 15px;border-radius:20px}
   }
+
+  /* === fixed close button outside the popup corner (never scrolls) === */
+  #pauseOverlay{overflow:visible}
+  .cardWrap{position:relative;width:min(540px,calc(100vw - 44px));margin:auto}
+  .cardWrap .card{width:100%}
+  #pauseCloseBtn{position:absolute;top:-15px;right:-15px;width:46px;height:46px;
+    border-radius:50%;border:2.5px solid #c7d2fe;background:#ffffff;color:#26305c;
+    font-size:20px;font-weight:900;line-height:1;cursor:pointer;display:grid;place-items:center;
+    box-shadow:0 5px 0 #b6c2f2,0 12px 26px rgba(8,10,50,.4);z-index:5}
+  #pauseCloseBtn:hover{background:#eef2ff}
+  #pauseCloseBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #b6c2f2,0 8px 18px rgba(8,10,50,.35)}
+  /* combo: one fixed-size line, never grows/wraps over anything */
+  #combo{height:25px;box-sizing:border-box;white-space:nowrap;overflow:hidden;
+    font-size:12px;line-height:1.1;padding:3px 8px 5px}
+  #killFeed{top:calc(160px + env(safe-area-inset-top,0px))}
+  @media (max-width:640px){#killFeed{top:calc(158px + env(safe-area-inset-top,0px))}}
+  /* crisper level numbers in the HUD + edge arrows */
+  #lvlBadge{width:27px;height:27px;font-size:14px;border-width:2.5px;box-shadow:none;
+    text-shadow:0 1px 2px rgba(0,0,0,.65)}
+  .eaLabel{font-size:10.5px;padding:1px 7px;white-space:nowrap}
+
+  /* === result screen: everything on one screen, buttons pinned === */
+  #overOverlay{overflow:hidden;padding:10px}
+  #overOverlay .card{display:flex;flex-direction:column;
+    width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 20px);
+    overflow:hidden;padding:18px 24px 18px}
+  #overOverlay .card h2{font-size:clamp(26px,6vw,38px);flex:0 0 auto}
+  #overOverlay #finalRank{font-size:clamp(44px,11vw,68px);flex:0 0 auto}
+  #overOverlay #overSub{margin-top:4px;font-size:14.5px;flex:0 0 auto}
+  #overOverlay .statGrid{margin-top:12px;gap:8px;flex:0 0 auto}
+  #overOverlay .stat{padding:7px 6px;border-radius:14px}
+  #overOverlay .stat .v{font-size:21px;line-height:1.1}
+  #overOverlay .stat .k{font-size:9.5px;margin-top:1px}
+  #overOverlay #bonusLines{margin-top:11px;font-size:13.5px;flex:0 0 auto}
+  #overOverlay #bonusLines div{padding:2.5px 4px}
+  #overOverlay #bonusLines .tot{font-size:17px}
+  #overOverlay #finalBoard{margin-top:10px;flex:0 1 auto;min-height:0;overflow:hidden}
+  #overOverlay #finalBoard .brow{padding:2px 7px;font-size:13px}
+  #overOverlay .btnRow{flex:0 0 auto;margin-top:auto;padding-top:14px}
+  #overOverlay .btnRow .bigBtn{min-width:min(250px,58vw);min-height:56px;
+    font-size:27px;margin-top:0;padding:10px 30px}
+  #overOverlay .btnRow .subBtn{margin-top:0;min-height:50px}
+  @media (max-width:640px){
+    #overOverlay .card{padding:14px 18px 14px;border-radius:22px}
+    #overOverlay .statGrid{margin-top:9px;gap:7px}
+    #overOverlay #bonusLines{margin-top:8px;font-size:12.5px}
+    #overOverlay #finalBoard{margin-top:8px}
+    #overOverlay #finalBoard .brow{padding:1.5px 6px;font-size:12.5px}
+    #overOverlay .btnRow{padding-top:11px;gap:9px}
+    #overOverlay .btnRow .bigBtn{min-height:52px;font-size:24px}
+    #overOverlay .btnRow .subBtn{min-height:46px;padding:8px 20px}
+  }
+  @media (max-height:640px){
+    #overOverlay .card h2{font-size:24px}
+    #overOverlay #finalRank{font-size:40px}
+    #overOverlay #overSub{display:none}
+    #overOverlay .stat .v{font-size:18px}
+    #overOverlay #bonusLines div{padding:1.5px 4px}
+    #overOverlay #finalBoard .brow{padding:1px 6px;font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -601,8 +661,9 @@
   </section>
 
   <section id="pauseOverlay" class="overlay hidden">
-    <div class="card">
+    <div class="cardWrap">
       <button id="pauseCloseBtn" aria-label="Close pause menu and resume">✕</button>
+      <div class="card">
       <h2>PAUSED</h2>
       <p>Your hole is holding its breath.<br>Mouse / WASD / arrows / touch-drag to steer.<br>Esc or P to resume.</p>
       <div class="settingsRow">
@@ -616,6 +677,7 @@
       <div class="btnRow">
         <button class="subBtn yellowBtn" id="restartBtn">Restart</button>
         <button class="subBtn" id="menuBtn">Main menu</button>
+      </div>
       </div>
     </div>
   </section>
@@ -1393,38 +1455,50 @@ function clearGroup(grp){
 
 /* ---------- hole meshes + labels ---------- */
 function labelTexture(h, mark){
-  return canvasTex(360,118,(g,w,hh)=>{
-    g.clearRect(0,0,w,hh);
+  /* drawn at 3x and downsampled by the GPU: text stays crisp on
+     high-DPI phones instead of turning soft/blurry */
+  const SS=3, LW=360, LH=118;
+  const tex=canvasTex(LW*SS,LH*SS,(g)=>{
+    g.scale(SS,SS);
+    g.clearRect(0,0,LW,LH);
     const label=h.isPlayer?"YOU":h.name;
-    g.font="800 38px 'Baloo 2',sans-serif";
+    g.font="800 42px 'Baloo 2',sans-serif";
     const tw=g.measureText(label).width;
-    const pillW=Math.max(190,tw+150), x=(w-pillW)/2, y=8;
-    g.beginPath(); g.roundRect(x,y,pillW,64,32);
-    g.fillStyle="rgba(13,17,48,.88)"; g.fill();
-    g.lineWidth=4; g.strokeStyle=h.color; g.stroke();
-    g.beginPath(); g.arc(x+34,y+32,19,0,TAU);
-    g.fillStyle="#05060f"; g.fill(); g.lineWidth=7; g.strokeStyle=h.color; g.stroke();
+    g.font="900 31px 'Nunito',sans-serif";
+    const lv="LVL "+h.level, lvw=g.measureText(lv).width;
+    const pillW=Math.min(344,Math.max(216,tw+lvw+118)), x=(LW-pillW)/2, y=6;
+    g.beginPath(); g.roundRect(x,y,pillW,70,35);
+    g.fillStyle="rgba(13,17,48,.92)"; g.fill();
+    g.lineWidth=4.5; g.strokeStyle=h.color; g.stroke();
+    g.beginPath(); g.arc(x+36,y+35,20,0,TAU);
+    g.fillStyle="#05060f"; g.fill(); g.lineWidth=8; g.strokeStyle=h.color; g.stroke();
+    g.font="800 42px 'Baloo 2',sans-serif";
     g.fillStyle=h.isPlayer?"#5ee7ff":"#ffffff";
     g.textAlign="left"; g.textBaseline="middle";
-    g.fillText(label,x+62,y+34);
-    g.font="900 25px 'Nunito',sans-serif"; g.fillStyle="#ffd93b";
-    const lv="LVL "+h.level;
-    g.fillText(lv,x+pillW-g.measureText(lv).width-18,y+34);
+    g.fillText(label,x+66,y+37);
+    g.font="900 31px 'Nunito',sans-serif"; g.fillStyle="#ffd93b";
+    g.fillText(lv,x+pillW-lvw-17,y+37);
     if(h.isPlayer){
       const need=xpForNext(h.level), frac=h.level>=MAX_LEVEL?1:clamp(h.xp/need,0,1);
-      g.beginPath(); g.roundRect(x+16,y+80,pillW-32,15,8);
-      g.fillStyle="rgba(13,17,48,.75)"; g.fill();
-      g.beginPath(); g.roundRect(x+19,y+83,(pillW-38)*frac,9,5);
-      g.fillStyle="#4ade80"; g.fill();
+      g.beginPath(); g.roundRect(x+14,y+84,pillW-28,16,8);
+      g.fillStyle="rgba(13,17,48,.8)"; g.fill();
+      if(frac>0.01){
+        g.beginPath(); g.roundRect(x+17,y+87,(pillW-34)*frac,10,5);
+        g.fillStyle="#4ade80"; g.fill();
+      }
     }
     if(mark){
-      g.beginPath(); g.arc(x+pillW-2,y+2,21,0,TAU);
+      g.beginPath(); g.arc(x+pillW-2,y+2,22,0,TAU);
       g.fillStyle=mark==="!"?"#ff4757":"#2ed573"; g.fill();
-      g.lineWidth=4; g.strokeStyle="#ffffff"; g.stroke();
-      g.fillStyle="#ffffff"; g.font="900 30px 'Nunito',sans-serif"; g.textAlign="center";
+      g.lineWidth=4.5; g.strokeStyle="#ffffff"; g.stroke();
+      g.fillStyle="#ffffff"; g.font="900 32px 'Nunito',sans-serif"; g.textAlign="center";
       g.fillText(mark,x+pillW-2,y+4);
     }
   });
+  tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+  tex.minFilter=THREE.LinearMipmapLinearFilter;
+  tex.magFilter=THREE.LinearFilter;
+  return tex;
 }
 function makeHoleMesh(h){
   const grp=new THREE.Group();
@@ -1510,9 +1584,11 @@ function syncHoleMesh(h,now){
     h.shield.rotation.z=now*0.0022;
     h.shield.material.opacity=0.55+0.4*Math.sin(now*0.012);
   }
-  const lw=70+s*0.6;
+  /* label size follows the true radius only — no pulse/bob rescaling,
+     which made the text shimmer and look blurry, worst at small levels */
+  const lw=86+h.r*0.62;
   h.label.scale.set(lw,lw*118/360,1);
-  h.label.position.y=26+s*0.55+Math.sin(now*0.0024+h.swirl)*2;
+  h.label.position.y=30+h.r*0.55;
   h.label.visible=!fallingHole;
 }
 
@@ -1659,7 +1735,10 @@ function setEdgeArrow(a,wx,wy,color,label,now){
   let dx=p.x-W/2, dy=p.y-H/2;
   if(p.behind){ dx=-dx; dy=-dy; }
   const len=Math.hypot(dx,dy)||1; dx/=len; dy/=len;
-  const ax=clamp(W/2+dx*(W/2-30),30,W-30), ay=clamp(H/2+dy*(H/2-46),118,H-40);
+  const ax=clamp(W/2+dx*(W/2-30),30,W-30);
+  let ay=clamp(H/2+dy*(H/2-46),118,H-40);
+  /* keep arrows out of the top-corner HUD panels (score / leaderboard) */
+  if(ay<168&&(ax<190||ax>W-215)) ay=168;
   const bob=reducedMotion?0:Math.sin(now*0.008)*2;
   a.el.style.display="block";
   a.el.style.transform="translate("+(ax+dx*bob-20)+"px,"+(ay+dy*bob-15)+"px)";
@@ -1723,36 +1802,36 @@ function genCity(){
              color:pick(BUILDING_COLORS),roof:chance(0.4)?"ac":chance(0.3)?"tank":"flat"});
         }
       }
-      for(let k=0;k<7;k++){
+      for(let k=0;k<5;k++){
         const side=ri(0,3);
         const px=side===0?x0+16:side===1?x1-16:rr(x0+20,x1-20);
         const py=side===2?y0+16:side===3?y1-16:rr(y0+20,y1-20);
-        addObj(pick(["bin","hydrant","bench","tree","lamp","bin","hydrant","bench","cone"]),px,py);
+        addObj(pick(["hydrant","bench","tree","lamp","cone","bin","bench","lamp"]),px,py);
       }
     } else if(kind==="park"){
-      for(let k=0;k<13;k++) addObj("tree",rr(x0+34,x1-34),rr(y0+34,y1-34));
-      for(let k=0;k<5;k++) addObj("bench",rr(x0+30,x1-30),rr(y0+30,y1-30),{angle:pick([0,Math.PI/2])});
-      for(let k=0;k<4;k++) addObj(pick(["bin","hydrant","bench","lamp","bin","cone"]),rr(x0+24,x1-24),rr(y0+24,y1-24));
+      for(let k=0;k<9;k++) addObj("tree",rr(x0+34,x1-34),rr(y0+34,y1-34));
+      for(let k=0;k<3;k++) addObj("bench",rr(x0+30,x1-30),rr(y0+30,y1-30),{angle:pick([0,Math.PI/2])});
+      for(let k=0;k<3;k++) addObj(pick(["bin","hydrant","lamp","cone"]),rr(x0+24,x1-24),rr(y0+24,y1-24));
     } else if(kind==="parking"){
       const rowsN=Math.floor(bh/78);
       for(let j=0;j<rowsN;j++){
         const py=y0+46+j*78;
         for(let px=x0+52;px<x1-40;px+=86){
-          if(chance(0.24)) continue;
+          if(chance(0.36)) continue;
           addObj(chance(0.1)?"bus":"car",px+rr(-6,6),py,{angle:chance(0.5)?0:Math.PI});
         }
       }
-      for(let k=0;k<5;k++) addObj(pick(["bin","tree","bench","lamp","hydrant","bin","cone"]),rr(x0+22,x1-22),rr(y0+22,y1-22));
+      for(let k=0;k<3;k++) addObj(pick(["tree","bench","lamp","hydrant","cone"]),rr(x0+22,x1-22),rr(y0+22,y1-22));
     } else {
-      for(let k=0;k<8;k++) addObj(pick(["bin","bench","hydrant","tree","lamp","bin","bench","cone"]),rr(x0+30,x1-30),rr(y0+30,y1-30));
+      for(let k=0;k<5;k++) addObj(pick(["bench","hydrant","tree","lamp","cone","bin","bench"]),rr(x0+30,x1-30),rr(y0+30,y1-30));
       if(chance(0.7)) addObj("car",cx+rr(-50,50),cy+rr(-50,50),{angle:rr(0,TAU)});
     }
   }
   for(const c of ROAD_CENTERS){
-    for(let p=90;p<WORLD-60;p+=rr(95,175)){
+    for(let p=90;p<WORLD-60;p+=rr(155,235)){
       const side=chance(0.5)?-1:1,off=ROAD_W/2+17;
-      if(chance(0.72)) addObj(pick(["lamp","bin","hydrant","bench","tree","bin","lamp","cone"]),c+side*off,p+rr(-14,14));
-      if(chance(0.72)) addObj(pick(["lamp","bin","hydrant","bench","tree","bin","lamp","cone"]),p+rr(-14,14),c+side*off);
+      if(chance(0.55)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),c+side*off,p+rr(-14,14));
+      if(chance(0.55)) addObj(pick(["lamp","tree","bench","hydrant","cone","lamp","bin","tree"]),p+rr(-14,14),c+side*off);
     }
   }
   const sx=1400,sy=1400;
@@ -1763,9 +1842,9 @@ function genCity(){
     }
   }
   objects=objects.filter(o=>!o.gone);
-  for(let k=0;k<16;k++){
-    const a=k/16*TAU,rad=rr(90,240);
-    addObj(pick(["bin","hydrant","bench","lamp","tree","bin","cone","bench"]),sx+Math.cos(a)*rad,sy+Math.sin(a)*rad);
+  for(let k=0;k<12;k++){
+    const a=k/12*TAU,rad=rr(90,240);
+    addObj(pick(["hydrant","bench","lamp","tree","cone","bin","bench","lamp"]),sx+Math.cos(a)*rad,sy+Math.sin(a)*rad);
   }
   spawnMovers();
   buildCityMeshes();
@@ -1824,15 +1903,15 @@ function placePerson(o,farFromPlayer){
 }
 function spawnMovers(){
   moverList=[]; personList=[]; allMovers=[];
-  for(let i=0;i<30;i++){
+  for(let i=0;i<24;i++){
     const o=addObj("car",200,200,{moving:true});
     moverList.push(o); allMovers.push(o); placeVehicle(o,false);
   }
-  for(let i=0;i<6;i++){
+  for(let i=0;i<5;i++){
     const o=addObj("bus",200,200,{moving:true});
     moverList.push(o); allMovers.push(o); placeVehicle(o,false);
   }
-  for(let i=0;i<30;i++){
+  for(let i=0;i<24;i++){
     const o=addObj("person",200,200,{person:true,
       shirt:pick(SHIRTS),pants:pick(PANTS),skinTone:pick(SKIN_TONES),hair:pick(HAIR)});
     personList.push(o); allMovers.push(o); placePerson(o,false);
@@ -2302,7 +2381,10 @@ function aiThink(h){
   else { h.tx=rr(320,WORLD-320); h.ty=rr(320,WORLD-320); }
 }
 function moveHole(h,dirX,dirY,dt){
-  const speed=(306-Math.min(84,Math.max(0,h.r-22)*0.52))*h.speedMul;
+  /* gentler top speed at small levels: the camera sits closer there, so
+     the old speed crossed the screen ~3x faster than at high level and
+     felt twitchy/weird; high-level speed is unchanged */
+  const speed=(272-Math.min(50,Math.max(0,h.r-22)*0.34))*h.speedMul;
   const len=Math.sqrt(dirX*dirX+dirY*dirY);
   const mag=Math.min(1,len);
   h.maxSpeed=speed; h.inMag=mag;
@@ -2316,8 +2398,8 @@ function moveHole(h,dirX,dirY,dt){
   /* exponential damping: identical feel at 30/60/120Hz. Player attack is
      near-instant at EVERY level (small holes used to feel soft/floaty);
      reversing direction bites even harder so turns feel crisp, not drifty */
-  let rate=len>0.01?(h.isPlayer?24:9.5):(h.isPlayer?17:8);
-  if(h.isPlayer&&len>0.01&&(tx*h.vx+ty*h.vy)<0) rate=34;
+  let rate=len>0.01?(h.isPlayer?22:9.5):(h.isPlayer?16:8);
+  if(h.isPlayer&&len>0.01&&(tx*h.vx+ty*h.vy)<0) rate=30;
   const k=1-Math.exp(-dt*rate);
   h.vx+=(tx-h.vx)*k; h.vy+=(ty-h.vy)*k;
   h.x=clamp(h.x+h.vx*dt,h.r*0.45,WORLD-h.r*0.45);
@@ -2393,6 +2475,7 @@ glCanvas.addEventListener("pointerup",endJoy);
 glCanvas.addEventListener("pointercancel",endJoy);
 glCanvas.addEventListener("contextmenu",e=>e.preventDefault());
 const inputVec={x:0,y:0};
+const holeScreenV=new THREE.Vector3();
 function playerInput(){
   let dx=0,dy=0;
   if(keys["a"]||keys["arrowleft"]) dx-=1;
@@ -2402,18 +2485,31 @@ function playerInput(){
   if(dx||dy){ inputVec.x=dx; inputVec.y=dy; return inputVec; }
   if(joy.active){
     const len=Math.sqrt(joy.dx*joy.dx+joy.dy*joy.dy);
-    if(len>6){
-      /* tiny deadzone, responsive curve: small drags already move you */
-      const mag=Math.pow(Math.min(1,(len-6)/40),0.68);
+    if(len>7){
+      /* near-linear curve: small drags creep, full drag is full speed —
+         the old curve jumped to near-full speed on a tiny drag, which
+         felt erratic at small levels */
+      const mag=Math.pow(Math.min(1,(len-7)/44),0.82);
       inputVec.x=joy.dx/len*mag; inputVec.y=joy.dy/len*mag;
     } else { inputVec.x=0; inputVec.y=0; }
     return inputVec;
   }
   if(mouse.active){
-    const dxm=mouse.x-W/2,dym=mouse.y-H*0.54;
+    /* steer from where the hole actually is on screen, not the screen
+       centre — the camera offset puts the hole off-centre, so centre-
+       based steering never settled and orbited at small sizes */
+    let ox=W/2, oy=H*0.54;
+    if(player){
+      holeScreenV.set(player.x-HALF,0,player.y-HALF).project(camera);
+      if(holeScreenV.z<1){
+        ox=(holeScreenV.x*0.5+0.5)*W;
+        oy=(-holeScreenV.y*0.5+0.5)*H;
+      }
+    }
+    const dxm=mouse.x-ox,dym=mouse.y-oy;
     const len=Math.sqrt(dxm*dxm+dym*dym);
-    if(len>10){
-      const mag=Math.pow(Math.min(1,(len-10)/104),0.68);
+    if(len>12){
+      const mag=Math.pow(Math.min(1,(len-12)/118),0.82);
       inputVec.x=dxm/len*mag; inputVec.y=dym/len*mag;
       return inputVec;
     }
@@ -2442,9 +2538,10 @@ function camDistance(){
   const r=player?player.r:22;
   const aspect=W/Math.max(1,H);
   const aspectMul=aspect<0.62?1.2:aspect<0.85?1.12:aspect<1.15?1.05:1;
-  /* Lv1-2 sits slightly closer (zoomed in a touch); the view then eases
-     out gradually as the hole grows — slight only, never a jump */
-  return clamp((492+r*4.6)*(1+zoomKick),560,1420)*aspectMul;
+  /* small levels sit a touch further out than before (the close camera
+     magnified every steering twitch); the view still eases out gradually
+     as the hole grows and high-level framing is unchanged */
+  return clamp((560+r*4.2)*(1+zoomKick),620,1420)*aspectMul;
 }
 const camTargetPos=new THREE.Vector3(), camTargetLook=new THREE.Vector3();
 function desiredCam(){
@@ -2473,7 +2570,11 @@ function updateCamera(dt){
     camDistSmooth=camDistSmooth==null?targetD:
       camDistSmooth+(targetD-camDistSmooth)*(1-Math.exp(-dt*1.7));
     desiredCam();
-    const ck=1-Math.exp(-dt*8);
+    /* tighter follow at small levels: at rate 8 the camera trailed a
+       fast small hole by ~2 hole-widths and swung on every turn, which
+       read as weird movement; big holes keep the proven rate */
+    const follow=8+clamp((95-player.r)/95,0,1)*6.5;
+    const ck=1-Math.exp(-dt*follow);
     camPos.lerp(camTargetPos,ck);
     camLook.lerp(camTargetLook,ck);
   }
@@ -2750,7 +2851,7 @@ function updateHUD(){
   }
   if(combo>=2&&comboTimer>0){
     UI.combo.classList.add("on");
-    setText(UI.combo.firstChild,"\ud83d\udd25 COMBO \u00d7"+comboMult().toFixed(1)+"  ("+combo+" chain)");
+    setText(UI.combo.firstChild,"\ud83d\udd25 \u00d7"+comboMult().toFixed(1)+" \u00b7 "+combo+" chain");
     UI.comboBar.style.transform="scaleX("+clamp(comboTimer/1.1,0,1)+")";
   } else {
     UI.combo.classList.remove("on");
@@ -2987,6 +3088,10 @@ window.addEventListener("resize",resize);
 qualityDefaults();
 resize();
 syncSettings();
+/* labels first drawn before the webfont arrives use a fallback face;
+   redraw them once Baloo/Nunito are in so the text is the real, crisp one */
+if(document.fonts&&document.fonts.ready)
+  document.fonts.ready.then(()=>{ for(const h of holes) refreshLabel(h,true); });
 srand((Math.random()*1e9)|0);
 resetRound();
 state="menu";
@@ -3004,8 +3109,9 @@ function frame(now){
     perfTick(now,rawMs);
     /* substep slow frames so movement/swallowing stay stable and
        frame-rate independent instead of tunnelling or lurching */
-    if(dt>0.034&&(state==="playing"||state==="countdown")){
-      update(dt/2,now); update(dt/2,now);
+    if(dt>0.02&&(state==="playing"||state==="countdown")){
+      const steps=Math.min(3,Math.ceil(dt/0.0167));
+      for(let i=0;i<steps;i++) update(dt/steps,now);
     } else update(dt,now);
     syncScene(now);
     frameNo++;
